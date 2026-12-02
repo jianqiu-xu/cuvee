@@ -26,6 +26,25 @@ final class BottleStore {
         discardUnsavedDraftsFromPreviousLaunches()
     }
 
+    /// Preview journal. Reads and writes a temporary directory, never the live journal.
+    init(previewBottles: [Bottle], copyPlaceholderFlatImage: Bool = false) {
+        let directory = FileManager.default.temporaryDirectory
+            .appending(path: "CuveePreview-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        self.directory = directory
+        self.files = PictureFiles(directory: directory)
+        guard copyPlaceholderFlatImage else {
+            bottles = previewBottles
+            return
+        }
+        var copied = previewBottles
+        for index in copied.indices {
+            guard let filename = try? files.storeFlatImageOnce(copied[index].id) else { continue }
+            copied[index].picture.flatImageFilename = filename
+        }
+        bottles = copied
+    }
+
     var memories: [Bottle] {
         bottles
             .filter { $0.savedAt != nil }

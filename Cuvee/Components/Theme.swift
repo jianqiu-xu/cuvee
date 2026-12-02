@@ -2,12 +2,24 @@ import SwiftUI
 import UIKit
 
 extension Color {
-    static let cuveePaper = Color(red: 0.965, green: 0.953, blue: 0.933)
-    static let cuveeInk = Color(red: 0.110, green: 0.098, blue: 0.090)
-    static let cuveeMuted = Color(red: 0.420, green: 0.396, blue: 0.376)
-    static let cuveeChip = Color(red: 0.906, green: 0.882, blue: 0.847)
-    static let cuveeCard = Color(red: 0.992, green: 0.988, blue: 0.976)
-    static let cuveeWine = Color(red: 0.478, green: 0.188, blue: 0.251)
+    /// Warm paper #F6F3EE
+    static let cuveePaper = Color(red: 246.0 / 255, green: 243.0 / 255, blue: 238.0 / 255)
+    /// Dark ink #28251F
+    static let cuveeInk = Color(red: 40.0 / 255, green: 37.0 / 255, blue: 31.0 / 255)
+    /// Warm gray that stays readable on paper and on the cabinet recess.
+    static let cuveeMuted = Color(red: 96.0 / 255, green: 90.0 / 255, blue: 80.0 / 255)
+    static let cuveeChip = Color(red: 232.0 / 255, green: 225.0 / 255, blue: 214.0 / 255)
+    static let cuveeCard = Color(red: 251.0 / 255, green: 250.0 / 255, blue: 247.0 / 255)
+    /// Wine accent #7A3040
+    static let cuveeWine = Color(red: 122.0 / 255, green: 48.0 / 255, blue: 64.0 / 255)
+    /// Light oak #C5A27A
+    static let cuveeOak = Color(red: 197.0 / 255, green: 162.0 / 255, blue: 122.0 / 255)
+    /// Darker shelf #987554
+    static let cuveeShelf = Color(red: 152.0 / 255, green: 117.0 / 255, blue: 84.0 / 255)
+    /// Recessed cabinet #DED4C5
+    static let cuveeRecess = Color(red: 222.0 / 255, green: 212.0 / 255, blue: 197.0 / 255)
+    /// Olive #68735A
+    static let cuveeOlive = Color(red: 104.0 / 255, green: 115.0 / 255, blue: 90.0 / 255)
 }
 
 extension Font {
@@ -18,9 +30,9 @@ extension Font {
 
 enum JournalNavigation {
     static func apply() {
-        let ink = UIColor(red: 0.110, green: 0.098, blue: 0.090, alpha: 1)
-        let paper = UIColor(red: 0.965, green: 0.953, blue: 0.933, alpha: 1)
-        let wine = UIColor(red: 0.478, green: 0.188, blue: 0.251, alpha: 1)
+        let ink = UIColor(red: 40.0 / 255, green: 37.0 / 255, blue: 31.0 / 255, alpha: 1)
+        let paper = UIColor(red: 246.0 / 255, green: 243.0 / 255, blue: 238.0 / 255, alpha: 1)
+        let wine = UIColor(red: 122.0 / 255, green: 48.0 / 255, blue: 64.0 / 255, alpha: 1)
         let largeBase = UIFont.systemFont(ofSize: 34)
         let inlineBase = UIFont.systemFont(ofSize: 17, weight: .semibold)
         let large = UIFont(descriptor: largeBase.fontDescriptor.withDesign(.serif) ?? largeBase.fontDescriptor, size: 34)
