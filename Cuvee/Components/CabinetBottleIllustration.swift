@@ -139,36 +139,52 @@ private enum CabinetImageDisplay {
     }
 }
 
-/// Perspective, not an in-plane spin: the neck recedes and the base stays near the viewer.
-struct InclinedBottlePose: ViewModifier {
-    func body(content: Content) -> some View {
-        content
-            .rotation3DEffect(
-                .degrees(58),
-                axis: (x: 1, y: 0, z: 0),
-                anchor: .bottom,
-                perspective: 0.62
-            )
-    }
-}
-
 struct CabinetBottleIllustration: View {
     let filename: String?
     let data: Data?
 
+    /// Height of a full upright bottle divided by its width.
+    private let naturalRatio: CGFloat = 2.15
+
     var body: some View {
-        Group {
-            if let image = CabinetBottlePicture.image(filename: filename, data: data) {
-                Image(uiImage: image)
-                    .resizable()
-                    .scaledToFit()
-                    .padding(.horizontal, 2)
-            } else {
-                CabinetFallbackBottle()
-            }
+        GeometryReader { geo in
+            let size = drawingSize(cellWidth: geo.size.width, cellHeight: geo.size.height)
+            Color.clear
+                .overlay(alignment: .bottom) {
+                    bottle
+                        .frame(width: size.width, height: size.height)
+                }
+                .clipped()
         }
-        .modifier(InclinedBottlePose())
         .accessibilityHidden(true)
+    }
+
+    /// The lower half of an upright bottle covers the bay. Scale stays close to the
+    /// column width so the silhouette is not cropped into a plain block.
+    private func drawingSize(cellWidth: CGFloat, cellHeight: CGFloat) -> CGSize {
+        let width = max(cellWidth, 1)
+        let height = max(cellHeight, 1)
+        let fitted = CGSize(width: width, height: width * naturalRatio)
+        if fitted.height / 2 >= height * 0.92 {
+            return fitted
+        }
+        let fillHeight = height * 2
+        let fillWidth = fillHeight / naturalRatio
+        if fillWidth <= width * 1.5 {
+            return CGSize(width: fillWidth, height: fillHeight)
+        }
+        return fitted
+    }
+
+    @ViewBuilder
+    private var bottle: some View {
+        if let image = CabinetBottlePicture.image(filename: filename, data: data) {
+            Image(uiImage: image)
+                .resizable()
+                .scaledToFill()
+        } else {
+            CabinetFallbackBottle()
+        }
     }
 }
 

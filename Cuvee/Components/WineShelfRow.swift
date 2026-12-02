@@ -21,17 +21,8 @@ struct WineShelfRow: View {
     let shelf: MemoryShelf
     let flatImageData: (Bottle) -> Data?
 
-    @Environment(\.horizontalSizeClass) private var sizeClass
-    @ScaledMetric(relativeTo: .body) private var compactArt: CGFloat = 112
-    @ScaledMetric(relativeTo: .body) private var regularArt: CGFloat = 148
-
-    private var artHeight: CGFloat {
-        sizeClass == .regular ? regularArt : compactArt
-    }
-
     var body: some View {
         columns
-            .padding(.horizontal, 14)
             .background {
                 HStack(spacing: 0) {
                     CabinetSidePanel(edge: .leading)
@@ -43,15 +34,16 @@ struct WineShelfRow: View {
     }
 
     private var columns: some View {
-        HStack(alignment: .top, spacing: 0) {
+        HStack(alignment: .bottom, spacing: 0) {
             ForEach(0..<MemoryCabinet.slotsPerShelf, id: \.self) { index in
                 column(index)
-                    .frame(maxWidth: .infinity, alignment: .top)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                    .clipped()
             }
         }
-        .overlay(alignment: .top) {
+        .padding(.horizontal, 14)
+        .overlay(alignment: .bottom) {
             CabinetFrontLip()
-                .padding(.top, max(artHeight - 12, 0))
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
         }
@@ -65,7 +57,6 @@ struct WineShelfRow: View {
                 CabinetBottleSlot(
                     bottle: bottle,
                     flatImageData: flatImageData(bottle),
-                    artHeight: artHeight,
                     showsDivider: index < MemoryCabinet.slotsPerShelf - 1
                 )
                 .accessibilityElement(children: .ignore)
@@ -76,7 +67,6 @@ struct WineShelfRow: View {
             CabinetBottleSlot(
                 bottle: nil,
                 flatImageData: nil,
-                artHeight: artHeight,
                 showsDivider: index < MemoryCabinet.slotsPerShelf - 1
             )
             .accessibilityHidden(true)

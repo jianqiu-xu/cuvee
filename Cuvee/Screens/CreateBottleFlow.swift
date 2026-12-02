@@ -1,7 +1,6 @@
 import SwiftUI
 
 enum CreateRoute: Hashable {
-    case impression
     case wine
     case share
 }
@@ -15,19 +14,13 @@ struct CreateBottleFlow: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            CaptureView(
+            ImpressionSheet(
                 bottleID: bottleID,
-                onContinue: { path.append(CreateRoute.impression) },
+                onContinue: { path.append(CreateRoute.wine) },
                 onClose: close
             )
             .navigationDestination(for: CreateRoute.self) { route in
                 switch route {
-                case .impression:
-                    ImpressionSheet(
-                        bottleID: bottleID,
-                        onContinue: { path.append(CreateRoute.wine) },
-                        onClose: close
-                    )
                 case .wine:
                     WineView(
                         bottleID: bottleID,

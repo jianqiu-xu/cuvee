@@ -1,4 +1,6 @@
+import PhotosUI
 import SwiftUI
+import UIKit
 
 struct DraftBottle: Identifiable {
     let id: UUID
@@ -8,56 +10,86 @@ struct MemoriesView: View {
     @Environment(BottleStore.self) private var store
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @FocusState private var searchFocused: Bool
+
     @State private var draft: DraftBottle?
     @State private var query = ""
-    @State private var ratedOnly = false
     @State private var sort: CabinetSort = .newest
+    @State private var searchPresented = false
+    @State private var showAlbums = false
+    @State private var pickerItem: PhotosPickerItem?
+    @State private var showCamera = false
+    @State private var cameraBottleID: UUID?
+    @State private var cameraKept = false
+    @State private var photoError: String?
 
     private var displayed: [Bottle] {
         MemoryCabinet.displayed(
             memories: store.memories,
             query: query,
-            ratedOnly: ratedOnly,
             sort: sort
         )
     }
 
-    private var controlsActive: Bool {
-        MemoryCabinet.controlsAreActive(query: query, ratedOnly: ratedOnly, sort: sort)
+    private var filterToken: String {
+        "\(query)|\(sort.rawValue)"
     }
 
-    private var filterToken: String {
-        "\(query)|\(ratedOnly)|\(sort.rawValue)"
+    private var cameraAvailable: Bool {
+        UIImagePickerController.isSourceTypeAvailable(.camera)
     }
 
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                controlBar
-                content
+                if searchPresented {
+                    searchDrawer
+                }
+                scrollingContent
             }
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: searchPresented)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .journalScreen()
-            .navigationTitle("Memories")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(Color.cuveeRecess, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    addMenu
+                }
+            }
             .navigationDestination(for: UUID.self) { id in
                 BottleCardView(bottleID: id)
             }
-            .searchable(
-                text: $query,
-                placement: .navigationBarDrawer(displayMode: .always),
-                prompt: "Search saved memories"
-            )
-            .toolbar {
-                ToolbarItem(placement: .primaryAction) {
-                    Button(action: startDraft) {
-                        Image(systemName: "plus")
-                    }
-                    .accessibilityLabel("Photograph a bottle")
-                }
+            .accessibilityAction(named: "Search saved memories") {
+                revealSearch()
             }
         }
         .fullScreenCover(item: $draft) { draft in
             CreateBottleFlow(bottleID: draft.id)
                 .environment(store)
+        }
+        .fullScreenCover(isPresented: $showCamera, onDismiss: cameraDismissed) {
+            CameraPicker(isPresented: $showCamera) { image in
+                acceptCamera(image)
+            }
+            .ignoresSafeArea()
+        }
+        .photosPicker(isPresented: $showAlbums, selection: $pickerItem, matching: .images)
+        .onChange(of: pickerItem) { _, item in
+            guard let item else { return }
+            Task { await loadAlbum(item) }
+        }
+        .onChange(of: searchPresented) { _, presented in
+            if presented {
+                searchFocused = true
+            }
+        }
+        .onChange(of: searchFocused) { _, focused in
+            if !focused, query.trimmed.isEmpty {
+                searchPresented = false
+            }
         }
         .alert(
             "Could not save",
@@ -70,70 +102,56 @@ struct MemoriesView: View {
         } message: {
             Text(store.saveError ?? "")
         }
+        .alert(
+            photoError ?? "Could not use that photo",
+            isPresented: Binding(
+                get: { photoError != nil },
+                set: { if !$0 { photoError = nil } }
+            )
+        ) {
+            Button("OK", role: .cancel) {}
+        }
     }
 
-    private var controlBar: some View {
-        Group {
-            if dynamicTypeSize.isAccessibilitySize {
-                VStack(alignment: .leading, spacing: 8) {
-                    countText
-                    ratedButton(expands: true)
-                    sortMenu(expands: true)
-                }
-            } else {
-                ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .center, spacing: 12) {
-                        countText
-                        Spacer(minLength: 8)
-                        ratedButton(expands: false)
-                        sortMenu(expands: false)
+    private var searchDrawer: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass")
+                    .foregroundStyle(Color.cuveeMuted)
+                    .accessibilityHidden(true)
+                TextField("Search saved memories", text: $query)
+                    .focused($searchFocused)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .font(.body)
+                    .accessibilityLabel("Search saved memories")
+                if !query.isEmpty {
+                    Button {
+                        query = ""
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(Color.cuveeMuted)
+                            .frame(minWidth: 44, minHeight: 44)
                     }
-                    VStack(alignment: .leading, spacing: 4) {
-                        countText
-                        ratedButton(expands: true)
-                        sortMenu(expands: true)
-                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Clear search")
                 }
             }
+            .padding(.leading, 12)
+            .padding(.trailing, query.isEmpty ? 12 : 0)
+            .frame(minHeight: 44)
+            .background(Color.cuveePaper, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+
+            sortMenu
         }
         .padding(.horizontal, 16)
         .padding(.top, 4)
         .padding(.bottom, 8)
-        .frame(maxWidth: 720)
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.cuveeRecess)
     }
 
-    private var countText: some View {
-        Text(
-            MemoryCabinet.countLabel(
-                saved: store.memories.count,
-                shown: displayed.count,
-                controlsActive: controlsActive
-            )
-        )
-        .font(.subheadline)
-        .foregroundStyle(Color.cuveeMuted)
-        .fixedSize(horizontal: false, vertical: true)
-    }
-
-    private func ratedButton(expands: Bool) -> some View {
-        Button {
-            ratedOnly.toggle()
-        } label: {
-            Text("Rated only")
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(ratedOnly ? Color.cuveePaper : Color.cuveeInk)
-                .padding(.horizontal, 12)
-                .frame(maxWidth: expands ? .infinity : nil, minHeight: 44, alignment: .center)
-                .background(ratedOnly ? Color.cuveeOlive : Color.cuveeChip, in: Capsule())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Rated only")
-        .accessibilityValue(ratedOnly ? "On" : "Off")
-        .accessibilityAddTraits(ratedOnly ? [.isButton, .isSelected] : .isButton)
-    }
-
-    private func sortMenu(expands: Bool) -> some View {
+    private var sortMenu: some View {
         Menu {
             Picker("Sort memories", selection: $sort) {
                 ForEach(CabinetSort.allCases) { item in
@@ -145,42 +163,132 @@ struct MemoriesView: View {
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(Color.cuveeInk)
                 .labelStyle(.titleAndIcon)
-                .lineLimit(3)
-                .multilineTextAlignment(.leading)
-                .frame(maxWidth: expands ? .infinity : nil, minHeight: 44, alignment: .leading)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .contentShape(Rectangle())
         }
         .accessibilityLabel("Sort memories")
         .accessibilityValue(sort.title)
     }
 
+    private var addMenu: some View {
+        Menu {
+            addMenuItems
+        } label: {
+            Image(systemName: "plus")
+                .font(.body.weight(.semibold))
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel("Add a memory")
+        .accessibilityHint(addHint)
+    }
+
+    private var addHint: String {
+        cameraAvailable ? "Camera or Albums" : "Albums. Camera is unavailable."
+    }
+
     @ViewBuilder
-    private var content: some View {
-        if store.memories.isEmpty {
-            emptyJournal
-        } else if displayed.isEmpty {
-            noMatches
-        } else if dynamicTypeSize.isAccessibilitySize {
-            memoryList
-        } else {
-            cabinet
+    private var addMenuItems: some View {
+        Button {
+            startCamera()
+        } label: {
+            Label("Camera", systemImage: "camera")
+        }
+        .disabled(!cameraAvailable)
+        Button {
+            showAlbums = true
+        } label: {
+            Label("Albums", systemImage: "photo.on.rectangle")
         }
     }
 
-    private var emptyJournal: some View {
-        ScrollView {
-            VStack(spacing: 22) {
-                WineCabinetView(bottles: [], flatImageData: { _ in nil })
+    private var scrollingContent: some View {
+        GeometryReader { proxy in
+            ScrollViewReader { scrollProxy in
+                ScrollView {
+                    page(height: proxy.size.height)
+                        .background {
+                            GeometryReader { geo in
+                                Color.clear.preference(
+                                    key: PullOffsetKey.self,
+                                    value: geo.frame(in: .named("cabinetScroll")).minY
+                                )
+                            }
+                        }
+                        .id("cabinet-top")
+                }
+                .coordinateSpace(name: "cabinetScroll")
+                .scrollBounceBehavior(.always)
+                .scrollDismissesKeyboard(.interactively)
+                .onPreferenceChange(PullOffsetKey.self) { offset in
+                    if offset > 56 {
+                        revealSearch()
+                    }
+                }
+                .onChange(of: filterToken) { _, _ in
+                    scrollProxy.scrollTo("cabinet-top", anchor: .top)
+                }
+            }
+        }
+    }
+
+    private func revealSearch() {
+        searchPresented = true
+    }
+
+    @ViewBuilder
+    private func page(height: CGFloat) -> some View {
+        if store.memories.isEmpty {
+            emptyJournal(height: height)
+        } else if displayed.isEmpty {
+            noMatches
+                .frame(minHeight: height)
+        } else if dynamicTypeSize.isAccessibilitySize {
+            memoryList
+                .frame(maxWidth: .infinity, minHeight: height, alignment: .top)
+        } else {
+            WineCabinetView(
+                bottles: displayed,
+                flatImageData: { store.flatImageData(for: $0) },
+                viewportHeight: height
+            )
+        }
+    }
+
+    private func emptyJournal(height: CGFloat) -> some View {
+        ZStack(alignment: .bottom) {
+            WineCabinetView(
+                bottles: [],
+                flatImageData: { _ in nil },
+                viewportHeight: height
+            )
+            VStack(spacing: 16) {
                 Text("Photograph a bottle to keep a memory of it.")
                     .font(.body)
                     .foregroundStyle(Color.cuveeMuted)
                     .multilineTextAlignment(.center)
-                    .frame(maxWidth: 320)
-                PrimaryButton(title: "Photograph a bottle", action: startDraft)
-                    .frame(maxWidth: 280)
+                    .fixedSize(horizontal: false, vertical: true)
+                Menu {
+                    addMenuItems
+                } label: {
+                    Text("Photograph a bottle")
+                        .font(.body.weight(.semibold))
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .padding(.vertical, 14)
+                        .background(Color.cuveeWine)
+                        .foregroundStyle(Color.cuveePaper)
+                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                }
+                .accessibilityLabel("Photograph a bottle")
+                .accessibilityHint(addHint)
             }
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: 320)
+            .padding(20)
+            .background(Color.cuveePaper.opacity(0.94), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .padding(.horizontal, 24)
             .padding(.bottom, 28)
         }
+        .frame(height: height)
     }
 
     private var noMatches: some View {
@@ -209,56 +317,93 @@ struct MemoriesView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    private var cabinet: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                WineCabinetView(
-                    bottles: displayed,
-                    flatImageData: { store.flatImageData(for: $0) }
-                )
-                .id("cabinet-top")
-            }
-            .scrollDismissesKeyboard(.interactively)
-            .onChange(of: filterToken) { _, _ in
-                proxy.scrollTo("cabinet-top", anchor: .top)
-            }
-        }
-    }
-
     private var memoryList: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                LazyVStack(spacing: 0) {
-                    Color.clear.frame(height: 0).id("cabinet-top")
-                    ForEach(displayed) { bottle in
-                        NavigationLink(value: bottle.id) {
-                            MemoryListRow(bottle: bottle)
-                                .accessibilityElement(children: .ignore)
-                                .accessibilityLabel(bottle.cabinetAccessibilityLabel)
-                        }
-                        .buttonStyle(CabinetPressButtonStyle())
-                    }
+        LazyVStack(spacing: 0) {
+            ForEach(displayed) { bottle in
+                NavigationLink(value: bottle.id) {
+                    MemoryListRow(bottle: bottle)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(bottle.cabinetAccessibilityLabel)
                 }
-                .frame(maxWidth: 720)
-                .frame(maxWidth: .infinity)
-                .padding(.bottom, 24)
-            }
-            .scrollDismissesKeyboard(.interactively)
-            .onChange(of: filterToken) { _, _ in
-                proxy.scrollTo("cabinet-top", anchor: .top)
+                .buttonStyle(CabinetPressButtonStyle())
             }
         }
+        .frame(maxWidth: 720)
+        .frame(maxWidth: .infinity)
+        .padding(.bottom, 24)
     }
 
     private func resetFilters() {
         query = ""
-        ratedOnly = false
         sort = .newest
     }
 
-    private func startDraft() {
+    private func startCamera() {
+        guard cameraAvailable, draft == nil, !showCamera else { return }
         let bottle = store.createDraft()
-        draft = DraftBottle(id: bottle.id)
+        cameraBottleID = bottle.id
+        cameraKept = false
+        showCamera = true
+    }
+
+    private func acceptCamera(_ image: UIImage) {
+        guard let id = cameraBottleID else { return }
+        if savePhoto(image, bottleID: id) {
+            cameraKept = true
+        } else {
+            store.discardIfUnsaved(id)
+            cameraBottleID = nil
+        }
+    }
+
+    private func cameraDismissed() {
+        if cameraKept, let id = cameraBottleID {
+            draft = DraftBottle(id: id)
+        } else if let id = cameraBottleID {
+            store.discardIfUnsaved(id)
+        }
+        cameraBottleID = nil
+        cameraKept = false
+    }
+
+    private func loadAlbum(_ item: PhotosPickerItem) async {
+        defer { pickerItem = nil }
+        do {
+            guard let data = try await item.loadTransferable(type: Data.self),
+                  let image = UIImage(data: data) else {
+                photoError = "That photo could not be read."
+                return
+            }
+            let bottle = store.createDraft()
+            guard savePhoto(image, bottleID: bottle.id) else {
+                store.discardIfUnsaved(bottle.id)
+                return
+            }
+            draft = DraftBottle(id: bottle.id)
+        } catch {
+            photoError = "That photo could not be read."
+        }
+    }
+
+    private func savePhoto(_ image: UIImage, bottleID: UUID) -> Bool {
+        guard let jpeg = ImageEncoding.jpeg(image) else {
+            photoError = "That photo could not be read."
+            return false
+        }
+        do {
+            try store.storeOriginalPhoto(bottleID, jpeg: jpeg)
+            return true
+        } catch {
+            photoError = "The photo could not be saved on this phone."
+            return false
+        }
+    }
+}
+
+private struct PullOffsetKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = nextValue()
     }
 }
 

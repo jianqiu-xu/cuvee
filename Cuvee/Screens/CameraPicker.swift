@@ -34,10 +34,10 @@ struct CameraPicker: UIViewControllerRepresentable {
             didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]
         ) {
             let image = info[.originalImage] as? UIImage
-            isPresented.wrappedValue = false
             if let image {
                 onImage(image)
             }
+            isPresented.wrappedValue = false
         }
 
         func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {

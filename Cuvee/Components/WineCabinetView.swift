@@ -23,67 +23,47 @@ struct CabinetSidePanel: View {
     }
 }
 
-struct CabinetTopCap: View {
-    var body: some View {
-        VStack(spacing: 0) {
-            CabinetCapFace()
-                .fill(Color.cuveeOak)
-                .frame(height: 22)
-            Rectangle()
-                .fill(Color.cuveeShelf.opacity(0.7))
-                .frame(height: 4)
-        }
-        .accessibilityHidden(true)
-    }
-}
-
-struct CabinetCapFace: Shape {
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        path.move(to: CGPoint(x: 0, y: rect.maxY))
-        path.addLine(to: CGPoint(x: 0, y: 8))
-        path.addQuadCurve(
-            to: CGPoint(x: rect.maxX, y: 6),
-            control: CGPoint(x: rect.midX, y: 1)
-        )
-        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
-        path.closeSubpath()
-        return path
-    }
-}
-
-struct CabinetPlinth: View {
-    var body: some View {
-        VStack(spacing: 0) {
-            Rectangle()
-                .fill(Color.cuveeShelf)
-                .frame(height: 8)
-            Rectangle()
-                .fill(Color.cuveeOak)
-                .frame(height: 16)
-        }
-        .accessibilityHidden(true)
-    }
-}
-
 struct WineCabinetView: View {
     let bottles: [Bottle]
     let flatImageData: (Bottle) -> Data?
+    var viewportHeight: CGFloat
+
+    private var shelves: [MemoryShelf] {
+        let content = MemoryCabinet.shelves(from: bottles)
+        let minimumRow: CGFloat = 168
+        let fitting = max(Int(floor(max(viewportHeight, 0) / minimumRow)), 1)
+        let count = max(content.count, fitting)
+        guard count > content.count else { return content }
+        var padded = content
+        for offset in content.count..<count {
+            padded.append(
+                MemoryShelf(
+                    index: 10_000 + offset,
+                    slots: Array(repeating: Bottle?.none, count: MemoryCabinet.slotsPerShelf)
+                )
+            )
+        }
+        return padded
+    }
+
+    private var rowHeight: CGFloat {
+        let contentCount = MemoryCabinet.shelves(from: bottles).count
+        let count = CGFloat(max(shelves.count, 1))
+        guard viewportHeight > 0 else { return 196 }
+        let height = viewportHeight / count
+        let minimumRow: CGFloat = 168
+        let fitting = max(Int(floor(viewportHeight / minimumRow)), 1)
+        return contentCount > fitting ? minimumRow : height
+    }
 
     var body: some View {
-        let shelves = MemoryCabinet.shelves(from: bottles)
         let cabinet = LazyVStack(spacing: 0) {
-            CabinetTopCap()
             ForEach(shelves) { shelf in
                 WineShelfRow(shelf: shelf, flatImageData: flatImageData)
+                    .frame(height: rowHeight)
             }
-            CabinetPlinth()
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 4)
-        .padding(.bottom, 24)
-        .frame(maxWidth: 720)
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, minHeight: max(viewportHeight, 0), alignment: .top)
 
         if bottles.isEmpty {
             cabinet
