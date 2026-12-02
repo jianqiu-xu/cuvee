@@ -1,15 +1,10 @@
 import SwiftUI
 
+/// Straight bay. The sides stay vertical so the shelf reads front-on.
 struct SlotWell: Shape {
     func path(in rect: CGRect) -> Path {
-        var path = Path()
-        let topInset = rect.width * 0.2
-        path.move(to: CGPoint(x: rect.minX + topInset, y: rect.minY + rect.height * 0.1))
-        path.addLine(to: CGPoint(x: rect.maxX - topInset * 0.92, y: rect.minY + rect.height * 0.07))
-        path.addLine(to: CGPoint(x: rect.maxX - rect.width * 0.05, y: rect.maxY))
-        path.addLine(to: CGPoint(x: rect.minX + rect.width * 0.06, y: rect.maxY))
-        path.closeSubpath()
-        return path
+        let inset = min(rect.width, rect.height) * 0.06
+        return Path(rect.insetBy(dx: inset, dy: inset))
     }
 }
 
@@ -19,13 +14,10 @@ struct CabinetEmptySlot: View {
         ZStack(alignment: .bottom) {
             SlotWell()
                 .fill(Color.cuveeShelf.opacity(0.28))
-                .padding(.horizontal, 5)
-                .padding(.top, 8)
-                .padding(.bottom, 14)
             RoundedRectangle(cornerRadius: 1.5, style: .continuous)
                 .fill(Color.cuveeShelf.opacity(0.75))
                 .frame(width: 16, height: 5)
-                .padding(.bottom, 18)
+                .padding(.bottom, 10)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .accessibilityHidden(true)

@@ -33,14 +33,9 @@ enum MemoryCabinet {
     static func displayed(
         memories: [Bottle],
         query: String,
-        ratedOnly: Bool,
         sort: CabinetSort
     ) -> [Bottle] {
-        var bottles = memories.filter { matches($0, query: query) }
-        if ratedOnly {
-            bottles = bottles.filter { $0.cabinetScore != nil }
-        }
-        return sorted(bottles, by: sort)
+        sorted(memories.filter { matches($0, query: query) }, by: sort)
     }
 
     static func shelves(from bottles: [Bottle]) -> [MemoryShelf] {
@@ -53,24 +48,6 @@ enum MemoryCabinet {
                 return index < bottles.count ? bottles[index] : nil
             }
             return MemoryShelf(index: start / slotsPerShelf, slots: slots)
-        }
-    }
-
-    static func controlsAreActive(query: String, ratedOnly: Bool, sort: CabinetSort) -> Bool {
-        !query.trimmed.isEmpty || ratedOnly || sort != .newest
-    }
-
-    static func countLabel(saved: Int, shown: Int, controlsActive: Bool) -> String {
-        if saved == 0 {
-            return "No saved memories"
-        }
-        if !controlsActive {
-            return saved == 1 ? "1 saved memory" : "\(saved) saved memories"
-        }
-        switch shown {
-        case 0: return "No matching memories"
-        case 1: return "1 matching memory"
-        default: return "\(shown) matching memories"
         }
     }
 
