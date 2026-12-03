@@ -8,6 +8,8 @@ struct Bottle: Codable, Hashable, Identifiable {
     var impression: ImpressionBlock
     var memory: MemoryBlock
     var picture: PictureBlock
+    /// Visual overrides. Missing on older records, which keep the Bordeaux defaults.
+    var appearance: BottleAppearance? = nil
 
     var producerAndVintage: String {
         [identity.producer, identity.vintage]

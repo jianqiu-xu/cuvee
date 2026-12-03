@@ -12,6 +12,9 @@ struct CuveeApp: App {
 
     private static func makeStore() -> BottleStore {
         #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-previewStudio") {
+            return BottleStore(previewBottles: [])
+        }
         if ProcessInfo.processInfo.arguments.contains("-previewCabinet") {
             return BottleStore(previewBottles: CabinetPreviewData.samples(14))
         }
@@ -19,9 +22,22 @@ struct CuveeApp: App {
         return BottleStore()
     }
 
+    @ViewBuilder
+    private var root: some View {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-previewStudio") {
+            BottleStudioView()
+        } else {
+            MemoriesView()
+        }
+        #else
+        MemoriesView()
+        #endif
+    }
+
     var body: some Scene {
         WindowGroup {
-            MemoriesView()
+            root
                 .environment(store)
                 // Swap this for a real identifier later. The sample does not call a model.
                 .environment(\.bottleIdentifier, SampleBottleIdentifier())

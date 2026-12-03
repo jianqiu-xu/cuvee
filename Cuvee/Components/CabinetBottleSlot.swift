@@ -12,18 +12,24 @@ struct CabinetPressButtonStyle: ButtonStyle {
 }
 
 struct CabinetBottleSlot: View {
+    @Environment(BottleStore.self) private var store
     let bottle: Bottle?
 
     var body: some View {
         ZStack {
             Color.cuveeRecess
             if let bottle {
-                BordeauxBottleView(
-                    label: CabinetBottleLabel.fromRecord(bottle),
-                    showsFullBottle: true
+                MasterBottleView(
+                    visual: .from(
+                        bottle,
+                        labelImage: store.labelImage(for: bottle),
+                        capsuleImage: store.capsuleImage(for: bottle)
+                    ),
+                    alignment: .bottom
                 )
-                .padding(.horizontal, 3)
-                .padding(.vertical, 2)
+                .padding(.horizontal, 4)
+                .padding(.bottom, 3)
+                .padding(.top, 2)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
