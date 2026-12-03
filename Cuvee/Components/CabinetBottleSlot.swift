@@ -41,9 +41,8 @@ private struct RecliningBottleView: View {
         GeometryReader { geo in
             let width = geo.size.width * 0.62
             let length = geo.size.height * 0.68
-            let plate = BottleLabelCompositor.image(for: visual, pointSize: CGSize(
-                width: max(12, width), height: max(16, length * 0.31)
-            ))
+            // Rasterize at a readable size, then fit it on the front of the bottle.
+            let plate = BottleLabelCompositor.image(for: visual, pointSize: CGSize(width: 180, height: 240))
             Canvas { original, size in
                 guard width > 1, length > 1 else { return }
                 var shadow = original
@@ -58,8 +57,8 @@ private struct RecliningBottleView: View {
                 )
                 var c = original
                 // Capsule sits up and to the right. Clockwise rotation swings the base down-left.
-                c.translateBy(x: size.width * 0.62, y: size.height * 0.05)
-                c.rotate(by: .degrees(16))
+                c.translateBy(x: size.width * 0.58, y: size.height * 0.08)
+                c.rotate(by: .degrees(11))
                 drawProjectedBottle(c, width: width, length: length, plate: plate)
             }
         }
@@ -105,26 +104,50 @@ private struct RecliningBottleView: View {
             }
             layer.fill(BordeauxCastle.path { p($0, $1) }, with: .color(visual.band))
             layer.fill(polygon([p(0.62,0),p(0.78,0),p(0.76,0.21),p(0.62,0.21)]), with: .color(Color.black.opacity(0.18)))
-
-            // Retain the existing label compositor; bend both boundaries toward the
-            // visible face of the cylinder, rather than pasting on a rectangle.
-            let labelWidth = w * 0.91
-            let labelHeight = l * 0.29
-            let labelY = l * 0.43
-            let steps = 24
-            let stripWidth = labelWidth / CGFloat(steps)
-            for i in 0..<steps {
-                let u = (CGFloat(i) + 0.5) / CGFloat(steps) * 2 - 1
-                let curve = sqrt(max(0, 1 - u * u)) * w * 0.15
-                let x = -labelWidth / 2 + CGFloat(i) * stripWidth
-                var strip = layer
-                strip.clip(to: Path(CGRect(x: x, y: labelY + curve, width: stripWidth + 0.35, height: labelHeight)))
-                strip.draw(Image(uiImage: plate), in: CGRect(x: -labelWidth / 2, y: labelY + curve, width: labelWidth, height: labelHeight))
-            }
+            drawFacingLabel(&layer, plate: plate, p: p)
         }
         // Thick dark heel and recessed punt, distinct from a rotated upright icon.
         context.fill(Path(ellipseIn: base), with: .color(glass.bottleScaled(0.72)))
         let punt = base.insetBy(dx: w * 0.105, dy: w * 0.075).offsetBy(dx: 0, dy: w * 0.026)
         context.fill(Path(ellipseIn: punt), with: .color(glass.bottleScaled(0.48)))
+    }
+
+    /// The whole plate stays on the face toward the viewer. Edge shade sits on the cylinder.
+    private func drawFacingLabel(
+        _ layer: inout GraphicsContext,
+        plate: UIImage,
+        p: (CGFloat, CGFloat) -> CGPoint
+    ) {
+        let y0: CGFloat = 0.40
+        let y1: CGFloat = 0.76
+        let x0: CGFloat = 0.12
+        let x1: CGFloat = 0.88
+        let corners = [p(x0, y0), p(x1, y0), p(x1, y1), p(x0, y1)]
+        var quad = Path()
+        quad.move(to: corners[0])
+        for corner in corners.dropFirst() { quad.addLine(to: corner) }
+        quad.closeSubpath()
+        let minX = corners.map(\.x).min() ?? 0
+        let maxX = corners.map(\.x).max() ?? 0
+        let minY = corners.map(\.y).min() ?? 0
+        let maxY = corners.map(\.y).max() ?? 0
+        layer.drawLayer { face in
+            face.clip(to: quad)
+            face.draw(Image(uiImage: plate), in: CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY))
+            var shade = Path()
+            shade.move(to: p(0.72, y0))
+            shade.addLine(to: p(x1, y0))
+            shade.addLine(to: p(x1, y1))
+            shade.addLine(to: p(0.74, y1))
+            shade.closeSubpath()
+            face.fill(shade, with: .color(Color.black.opacity(0.16)))
+            var lift = Path()
+            lift.move(to: p(x0, y0))
+            lift.addLine(to: p(0.30, y0))
+            lift.addLine(to: p(0.28, y1))
+            lift.addLine(to: p(x0, y1))
+            lift.closeSubpath()
+            face.fill(lift, with: .color(Color.white.opacity(0.10)))
+        }
     }
 }
