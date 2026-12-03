@@ -84,9 +84,13 @@ struct BottleFloatingCard: View {
             }
 
             HStack(alignment: .center, spacing: 16) {
-                BordeauxBottleView(
-                    label: CabinetBottleLabel.fromRecord(bottle),
-                    showsFullBottle: true
+                MasterBottleView(
+                    visual: .from(
+                        bottle,
+                        labelImage: store.labelImage(for: bottle),
+                        capsuleImage: store.capsuleImage(for: bottle)
+                    ),
+                    alignment: .center
                 )
                 .frame(width: 72, height: 168)
 

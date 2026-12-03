@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import UIKit
 
 /// Local journal. Each update writes one block and leaves the others as they are.
 /// Use it from the main thread.
@@ -10,6 +11,7 @@ final class BottleStore {
 
     private let directory: URL
     private let files: PictureFiles
+    private var labelImages: [String: UIImage] = [:]
 
     init() {
         let directory: URL
@@ -120,6 +122,24 @@ final class BottleStore {
     func originalPhotoData(for id: UUID) -> Data? {
         guard let name = bottle(id: id)?.picture.originalPhotoFilename else { return nil }
         return files.data(relative: name)
+    }
+
+    /// A label image already saved on this phone. Missing files use the text template.
+    func labelImage(for bottle: Bottle) -> UIImage? {
+        cachedImage(bottle.appearance?.labelFilename)
+    }
+
+    /// A capsule texture already saved on this phone. Missing files use the flat capsule color.
+    func capsuleImage(for bottle: Bottle) -> UIImage? {
+        cachedImage(bottle.appearance?.capsuleFilename)
+    }
+
+    private func cachedImage(_ name: String?) -> UIImage? {
+        guard let name else { return nil }
+        if let cached = labelImages[name] { return cached }
+        guard let data = files.data(relative: name), let image = UIImage(data: data) else { return nil }
+        labelImages[name] = image
+        return image
     }
 
     func flatImageData(for bottle: Bottle) -> Data? {
