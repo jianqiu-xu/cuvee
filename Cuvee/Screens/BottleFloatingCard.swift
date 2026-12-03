@@ -75,8 +75,9 @@ struct BottleFloatingCard: View {
                 Button(action: onDismiss) {
                     Image(systemName: "xmark")
                         .font(.body.weight(.semibold))
-                        .frame(minWidth: 44, minHeight: 44)
-                        .contentShape(Rectangle())
+                        .foregroundStyle(Color.cuveeInk)
+                        .frame(width: 44, height: 44)
+                        .liquidGlassCircle()
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Close")
@@ -111,33 +112,55 @@ struct BottleFloatingCard: View {
                 LessonRow(chips: bottle.impression.chipWords, sentence: bottle.identity.lessonSentence)
             }
 
-            VStack(spacing: 8) {
-                Button {
-                    editingWine = true
-                } label: {
-                    SecondaryLabel(title: "Edit the wine")
-                }
-                .buttonStyle(.plain)
-
-                Button {
-                    editingImpression = true
-                } label: {
-                    SecondaryLabel(title: "Edit impression")
-                }
-                .buttonStyle(.plain)
-
-                Button("Remove from Memories", role: .destructive) {
-                    confirmingRemove = true
-                }
-                .font(.subheadline)
-                .frame(minHeight: 44)
-            }
+            cardActions
         }
         .padding(20)
         .frame(maxWidth: 440)
         .background(Color.cuveePaper, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(bottle.cabinetAccessibilityLabel)
+    }
+
+    private var cardActions: some View {
+        Group {
+            if #available(iOS 26, *) {
+                GlassEffectContainer(spacing: 8) {
+                    actionButtons
+                }
+            } else {
+                actionButtons
+            }
+        }
+    }
+
+    private var actionButtons: some View {
+        VStack(spacing: 8) {
+            Button {
+                editingWine = true
+            } label: {
+                SecondaryLabel(title: "Edit the wine")
+            }
+            .buttonStyle(.plain)
+
+            Button {
+                editingImpression = true
+            } label: {
+                SecondaryLabel(title: "Edit impression")
+            }
+            .buttonStyle(.plain)
+
+            Button {
+                confirmingRemove = true
+            } label: {
+                Text("Remove from Memories")
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(Color.cuveeWine)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .liquidGlassSurface()
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Remove from Memories")
+        }
     }
 
     @ViewBuilder

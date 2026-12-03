@@ -22,8 +22,8 @@ struct CabinetBottleSlot: View {
                     label: CabinetBottleLabel.fromRecord(bottle),
                     showsFullBottle: true
                 )
-                .padding(.horizontal, 6)
-                .padding(.vertical, 4)
+                .padding(.horizontal, 3)
+                .padding(.vertical, 2)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

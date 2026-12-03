@@ -69,6 +69,7 @@ struct CaptureView: View {
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
                 Button("Cancel", action: onClose)
+                    .liquidGlassButton()
             }
         }
         .fullScreenCover(isPresented: $showCamera) {

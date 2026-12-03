@@ -46,6 +46,7 @@ struct ShareCardView: View {
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
                 Button("Cancel", action: onClose)
+                    .liquidGlassButton()
             }
         }
         .task(id: bottle) {

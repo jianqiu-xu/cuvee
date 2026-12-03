@@ -116,6 +116,7 @@ struct ImpressionSheet: View {
                         dismiss()
                     }
                 }
+                .liquidGlassButton()
             }
         }
         .onAppear(perform: loadIfNeeded)

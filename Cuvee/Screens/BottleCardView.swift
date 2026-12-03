@@ -137,10 +137,16 @@ struct BottleCardView: View {
                     .buttonStyle(.plain)
                 }
 
-                Button("Remove from Memories", role: .destructive) {
+                Button {
                     confirmingRemove = true
+                } label: {
+                    Text("Remove from Memories")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(Color.cuveeWine)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .liquidGlassSurface()
                 }
-                .font(.subheadline)
+                .buttonStyle(.plain)
                 .padding(.top, 8)
             }
         }
