@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <path fill="#FFFFFF" fill-rule="evenodd" d="
+    M360 248
+    C360 248 332 470 512 548
+    C692 470 664 248 664 248
+    Z
+    M404 268
+    C404 268 388 448 512 508
+    C636 448 620 268 620 268
+    Z
+  "/>
+  <path fill="#FFFFFF" d="M494 520 H530 V770 H494 Z"/>
+  <path fill="#FFFFFF" d="
+    M392 730
+    C392 730 360 812 512 820
+    C664 812 632 730 632 730
+    Z
+  "/>
+</svg>

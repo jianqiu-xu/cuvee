@@ -57,6 +57,7 @@ struct WineView: View {
                         dismiss()
                     }
                 }
+                .liquidGlassButton()
             }
         }
         .task { await prepare() }

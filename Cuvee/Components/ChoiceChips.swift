@@ -6,16 +6,45 @@ struct ChoiceChip: View {
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            Text(title)
-                .font(.subheadline)
-                .foregroundStyle(isSelected ? Color.cuveePaper : Color.cuveeInk)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 8)
-                .background(isSelected ? Color.cuveeWine : Color.cuveeChip)
-                .clipShape(Capsule())
+        Group {
+            if #available(iOS 26, *) {
+                if isSelected {
+                    Button(action: action) {
+                        Text(title)
+                            .font(.subheadline)
+                            .padding(.horizontal, 14)
+                            .frame(minHeight: 44)
+                    }
+                    .buttonStyle(.glassProminent)
+                    .tint(Color.cuveeWine)
+                } else {
+                    Button(action: action) {
+                        Text(title)
+                            .font(.subheadline)
+                            .padding(.horizontal, 14)
+                            .frame(minHeight: 44)
+                    }
+                    .buttonStyle(.glass)
+                }
+            } else {
+                Button(action: action) {
+                    Text(title)
+                        .font(.subheadline)
+                        .foregroundStyle(isSelected ? Color.cuveePaper : Color.cuveeInk)
+                        .padding(.horizontal, 14)
+                        .frame(minHeight: 44)
+                        .background {
+                            Capsule().fill(.ultraThinMaterial)
+                                .overlay {
+                                    if isSelected {
+                                        Capsule().fill(Color.cuveeWine.opacity(0.88))
+                                    }
+                                }
+                        }
+                }
+                .buttonStyle(.plain)
+            }
         }
-        .buttonStyle(.plain)
         .fixedSize()
         .accessibilityAddTraits(isSelected ? .isSelected : AccessibilityTraits())
     }
@@ -44,17 +73,50 @@ struct ScorePicker: View {
         WrappingHStack(spacing: 8, lineSpacing: 8) {
             ForEach(1...10, id: \.self) { number in
                 let selected = score == number
-                Button {
-                    score = selected ? nil : number
-                } label: {
-                    Text("\(number)")
-                        .font(.cuveeSerif(.body))
-                        .foregroundStyle(selected ? Color.cuveePaper : Color.cuveeInk)
-                        .frame(minWidth: 36, minHeight: 36)
-                        .background(selected ? Color.cuveeWine : Color.cuveeChip)
-                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                Group {
+                    if #available(iOS 26, *) {
+                        if selected {
+                            Button {
+                                score = selected ? nil : number
+                            } label: {
+                                Text("\(number)")
+                                    .font(.cuveeSerif(.body))
+                                    .frame(minWidth: 44, minHeight: 44)
+                            }
+                            .buttonStyle(.glassProminent)
+                            .tint(Color.cuveeWine)
+                        } else {
+                            Button {
+                                score = selected ? nil : number
+                            } label: {
+                                Text("\(number)")
+                                    .font(.cuveeSerif(.body))
+                                    .frame(minWidth: 44, minHeight: 44)
+                            }
+                            .buttonStyle(.glass)
+                        }
+                    } else {
+                        Button {
+                            score = selected ? nil : number
+                        } label: {
+                            Text("\(number)")
+                                .font(.cuveeSerif(.body))
+                                .foregroundStyle(selected ? Color.cuveePaper : Color.cuveeInk)
+                                .frame(minWidth: 44, minHeight: 44)
+                                .background {
+                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                        .fill(.ultraThinMaterial)
+                                        .overlay {
+                                            if selected {
+                                                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                                    .fill(Color.cuveeWine.opacity(0.88))
+                                            }
+                                        }
+                                }
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
-                .buttonStyle(.plain)
                 .accessibilityLabel("Score \(number)")
                 .accessibilityAddTraits(selected ? .isSelected : AccessibilityTraits())
             }

@@ -52,17 +52,42 @@ enum JournalNavigation {
 }
 
 struct JournalScreen: ViewModifier {
+    var showsToolbar = true
+
     func body(content: Content) -> some View {
-        content
-            .background(Color.cuveePaper.ignoresSafeArea())
-            .toolbarBackground(Color.cuveePaper, for: .navigationBar)
-            .toolbarBackground(.visible, for: .navigationBar)
+        if showsToolbar {
+            if #available(iOS 26, *) {
+                content
+                    .background(Color.cuveePaper.ignoresSafeArea())
+                    .toolbarBackground(.automatic, for: .navigationBar)
+            } else {
+                content
+                    .background(Color.cuveePaper.ignoresSafeArea())
+                    .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
+                    .toolbarBackground(.visible, for: .navigationBar)
+            }
+        } else {
+            content.background(Color.cuveePaper.ignoresSafeArea())
+        }
+    }
+}
+
+/// The cabinet bar stays clear so the glass plus button sits on the shelves.
+struct CabinetToolbar: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *) {
+            content.toolbarBackground(.hidden, for: .navigationBar)
+        } else {
+            content
+                .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
+                .toolbarBackground(.visible, for: .navigationBar)
+        }
     }
 }
 
 extension View {
-    func journalScreen() -> some View {
-        modifier(JournalScreen())
+    func journalScreen(toolbar: Bool = true) -> some View {
+        modifier(JournalScreen(showsToolbar: toolbar))
     }
 }
 
@@ -72,17 +97,33 @@ struct PrimaryButton: View {
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            Text(title)
-                .font(.body.weight(.semibold))
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 14)
-                .background(isEnabled ? Color.cuveeWine : Color.cuveeChip)
-                .foregroundStyle(isEnabled ? Color.cuveePaper : Color.cuveeMuted)
-                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        if #available(iOS 26, *) {
+            Button(action: action) {
+                Text(title)
+                    .font(.body.weight(.semibold))
+                    .frame(maxWidth: .infinity, minHeight: 44)
+            }
+            .buttonStyle(.glassProminent)
+            .tint(Color.cuveeWine)
+            .disabled(!isEnabled)
+        } else {
+            Button(action: action) {
+                Text(title)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(isEnabled ? Color.cuveePaper : Color.cuveeMuted)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .background {
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .fill(.ultraThinMaterial)
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                    .fill(Color.cuveeWine.opacity(isEnabled ? 0.88 : 0.35))
+                            }
+                    }
+            }
+            .buttonStyle(.plain)
+            .disabled(!isEnabled)
         }
-        .buttonStyle(.plain)
-        .disabled(!isEnabled)
     }
 }
 
@@ -93,9 +134,66 @@ struct SecondaryLabel: View {
         Text(title)
             .font(.body.weight(.medium))
             .foregroundStyle(Color.cuveeInk)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 14)
-            .background(Color.cuveeChip)
-            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .padding(.vertical, 4)
+            .liquidGlassSurface()
+    }
+}
+
+extension View {
+    /// System glass on iOS 26. A material plate on iOS 17.
+    @ViewBuilder
+    func liquidGlassSurface(cornerRadius: CGFloat = 14) -> some View {
+        if #available(iOS 26, *) {
+            self.glassEffect(
+                .regular.interactive(),
+                in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+            )
+        } else {
+            self.background {
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .fill(.ultraThinMaterial)
+            }
+        }
+    }
+
+    @ViewBuilder
+    func liquidGlassCircle() -> some View {
+        if #available(iOS 26, *) {
+            self.glassEffect(.regular.interactive(), in: Circle())
+        } else {
+            self.background(.ultraThinMaterial, in: Circle())
+        }
+    }
+
+    /// Toolbar and menu buttons. Leaves the system button alone on iOS 17.
+    @ViewBuilder
+    func liquidGlassButton(prominent: Bool = false) -> some View {
+        if #available(iOS 26, *) {
+            if prominent {
+                self.buttonStyle(.glassProminent)
+                    .tint(Color.cuveeWine)
+            } else {
+                self.buttonStyle(.glass)
+            }
+        } else {
+            self
+        }
+    }
+}
+
+/// Wine-tinted material used where iOS 26 would draw a prominent glass button.
+struct ProminentGlassFallback: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .foregroundStyle(Color.cuveePaper)
+            .background {
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(.ultraThinMaterial)
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .fill(Color.cuveeWine.opacity(0.88))
+                    }
+            }
     }
 }

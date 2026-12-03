@@ -25,6 +25,7 @@ struct MemoriesView: View {
     @State private var cameraBottleID: UUID?
     @State private var cameraKept = false
     @State private var photoError: String?
+    @State private var previewMenu = false
 
     private var displayed: [Bottle] {
         MemoryCabinet.displayed(
@@ -52,10 +53,9 @@ struct MemoriesView: View {
             }
             .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: searchPresented)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .journalScreen()
+            .journalScreen(toolbar: false)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(Color.cuveeRecess, for: .navigationBar)
-            .toolbarBackground(.visible, for: .navigationBar)
+            .modifier(CabinetToolbar())
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     addMenu
@@ -70,6 +70,13 @@ struct MemoriesView: View {
                         self.openBottleID = nil
                     }
                     .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .bottom)))
+                }
+            }
+            .overlay(alignment: .topTrailing) {
+                if previewMenu {
+                    previewAddMenu
+                        .padding(.top, 4)
+                        .padding(.trailing, 12)
                 }
             }
             .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: openBottleID)
@@ -139,18 +146,20 @@ struct MemoriesView: View {
                     Button {
                         query = ""
                     } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .foregroundStyle(Color.cuveeMuted)
-                            .frame(minWidth: 44, minHeight: 44)
+                        Image(systemName: "xmark")
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(Color.cuveeInk)
+                            .frame(width: 32, height: 32)
+                            .liquidGlassCircle()
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Clear search")
                 }
             }
             .padding(.leading, 12)
-            .padding(.trailing, query.isEmpty ? 12 : 0)
+            .padding(.trailing, query.isEmpty ? 12 : 4)
             .frame(minHeight: 44)
-            .background(Color.cuveePaper, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .liquidGlassSurface(cornerRadius: 22)
 
             sortMenu
         }
@@ -158,7 +167,6 @@ struct MemoriesView: View {
         .padding(.top, 4)
         .padding(.bottom, 8)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.cuveeRecess)
     }
 
     private var sortMenu: some View {
@@ -173,8 +181,9 @@ struct MemoriesView: View {
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(Color.cuveeInk)
                 .labelStyle(.titleAndIcon)
+                .padding(.horizontal, 12)
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                .contentShape(Rectangle())
+                .liquidGlassSurface()
         }
         .accessibilityLabel("Sort memories")
         .accessibilityValue(sort.title)
@@ -186,9 +195,11 @@ struct MemoriesView: View {
         } label: {
             Image(systemName: "plus")
                 .font(.body.weight(.semibold))
-                .frame(minWidth: 44, minHeight: 44)
-                .contentShape(Rectangle())
+                .foregroundStyle(Color.cuveeInk)
+                .frame(width: 44, height: 44)
+                .liquidGlassCircle()
         }
+        .buttonStyle(.plain)
         .accessibilityLabel("Add a memory")
         .accessibilityHint(addHint)
     }
@@ -274,19 +285,9 @@ struct MemoriesView: View {
                     .foregroundStyle(Color.cuveeMuted)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
-                Menu {
-                    addMenuItems
-                } label: {
-                    Text("Photograph a bottle")
-                        .font(.body.weight(.semibold))
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .padding(.vertical, 14)
-                        .background(Color.cuveeWine)
-                        .foregroundStyle(Color.cuveePaper)
-                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                }
-                .accessibilityLabel("Photograph a bottle")
-                .accessibilityHint(addHint)
+                photographMenu
+                    .accessibilityLabel("Photograph a bottle")
+                    .accessibilityHint(addHint)
             }
             .frame(maxWidth: 320)
             .padding(20)
@@ -295,6 +296,31 @@ struct MemoriesView: View {
             .padding(.bottom, 28)
         }
         .frame(height: height)
+    }
+
+    @ViewBuilder
+    private var photographMenu: some View {
+        if #available(iOS 26, *) {
+            Menu {
+                addMenuItems
+            } label: {
+                Text("Photograph a bottle")
+                    .font(.body.weight(.semibold))
+                    .frame(maxWidth: .infinity, minHeight: 44)
+            }
+            .buttonStyle(.glassProminent)
+            .tint(Color.cuveeWine)
+        } else {
+            Menu {
+                addMenuItems
+            } label: {
+                Text("Photograph a bottle")
+                    .font(.body.weight(.semibold))
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .modifier(ProminentGlassFallback())
+            }
+            .buttonStyle(.plain)
+        }
     }
 
     private var noMatches: some View {
@@ -312,9 +338,10 @@ struct MemoriesView: View {
             Button(action: resetFilters) {
                 Text("Show all memories")
                     .font(.body.weight(.semibold))
-                    .foregroundStyle(Color.cuveeWine)
+                    .foregroundStyle(Color.cuveeInk)
                     .frame(minHeight: 44)
                     .frame(maxWidth: 280)
+                    .liquidGlassSurface()
             }
             .buttonStyle(.plain)
             Spacer(minLength: 24)
@@ -346,11 +373,40 @@ struct MemoriesView: View {
         guard !didApplyPreview else { return }
         didApplyPreview = true
         #if DEBUG
-        guard ProcessInfo.processInfo.arguments.contains("-previewCard"),
+        let arguments = ProcessInfo.processInfo.arguments
+        if arguments.contains("-previewMenu") {
+            previewMenu = true
+        }
+        guard arguments.contains("-previewCard"),
               openBottleID == nil,
               let first = store.memories.first else { return }
         openBottleID = first.id
         #endif
+    }
+
+    /// The Camera / Albums actions, shown for a screenshot when the menu cannot be tapped.
+    private var previewAddMenu: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Button {
+                startCamera()
+            } label: {
+                Label("Camera", systemImage: "camera")
+                    .foregroundStyle(cameraAvailable ? Color.cuveeInk : Color.cuveeMuted)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            }
+            .disabled(!cameraAvailable)
+            Button {
+                showAlbums = true
+            } label: {
+                Label("Albums", systemImage: "photo.on.rectangle")
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            }
+        }
+        .padding(.horizontal, 12)
+        .frame(width: 220)
+        .liquidGlassSurface(cornerRadius: 16)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Add a memory")
     }
 
     private func resetFilters() {
