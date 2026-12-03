@@ -1,38 +1,19 @@
 import SwiftUI
 
-struct CabinetSidePanel: View {
-    enum Edge {
-        case leading
-        case trailing
-    }
-
-    let edge: Edge
-
-    var body: some View {
-        Rectangle()
-            .fill(Color.cuveeOak)
-            .frame(width: 14)
-            .frame(maxHeight: .infinity)
-            .overlay(alignment: edge == .leading ? .trailing : .leading) {
-                Rectangle()
-                    .fill(Color.cuveeShelf.opacity(0.55))
-                    .frame(width: 4)
-                    .frame(maxHeight: .infinity)
-            }
-            .accessibilityHidden(true)
-    }
-}
-
 struct WineCabinetView: View {
     let bottles: [Bottle]
-    let flatImageData: (Bottle) -> Data?
     var viewportHeight: CGFloat
+    var onSelect: (UUID) -> Void = { _ in }
+
+    /// A phone the size of an iPhone 16 Pro shows three and a half rows.
+    static func rowHeight(for viewportHeight: CGFloat) -> CGFloat {
+        let proposed = max(viewportHeight, 0) / 3.5
+        return min(max(proposed, 150), 260)
+    }
 
     private var shelves: [MemoryShelf] {
         let content = MemoryCabinet.shelves(from: bottles)
-        let minimumRow: CGFloat = 168
-        let fitting = max(Int(floor(max(viewportHeight, 0) / minimumRow)), 1)
-        let count = max(content.count, fitting)
+        let count = max(content.count, 4)
         guard count > content.count else { return content }
         var padded = content
         for offset in content.count..<count {
@@ -46,24 +27,22 @@ struct WineCabinetView: View {
         return padded
     }
 
-    private var rowHeight: CGFloat {
-        let contentCount = MemoryCabinet.shelves(from: bottles).count
-        let count = CGFloat(max(shelves.count, 1))
-        guard viewportHeight > 0 else { return 196 }
-        let height = viewportHeight / count
-        let minimumRow: CGFloat = 168
-        let fitting = max(Int(floor(viewportHeight / minimumRow)), 1)
-        return contentCount > fitting ? minimumRow : height
-    }
-
     var body: some View {
-        let cabinet = LazyVStack(spacing: 0) {
+        let rowHeight = Self.rowHeight(for: viewportHeight)
+        let cabinet = VStack(spacing: 0) {
             ForEach(shelves) { shelf in
-                WineShelfRow(shelf: shelf, flatImageData: flatImageData)
+                WineShelfRow(shelf: shelf, onSelect: onSelect)
                     .frame(height: rowHeight)
+                    .overlay(alignment: .bottom) {
+                        CabinetGridLine(axis: .horizontal)
+                    }
             }
         }
-        .frame(maxWidth: .infinity, minHeight: max(viewportHeight, 0), alignment: .top)
+        .background(Color.cuveeRecess)
+        .overlay(alignment: .top) {
+            CabinetGridLine(axis: .horizontal)
+        }
+        .frame(maxWidth: .infinity, alignment: .top)
 
         if bottles.isEmpty {
             cabinet
@@ -72,5 +51,24 @@ struct WineCabinetView: View {
         } else {
             cabinet
         }
+    }
+}
+
+enum CabinetGridAxis {
+    case horizontal
+    case vertical
+}
+
+struct CabinetGridLine: View {
+    var axis: CabinetGridAxis
+
+    var body: some View {
+        Rectangle()
+            .fill(Color.cuveeInk.opacity(0.78))
+            .frame(
+                width: axis == .vertical ? 1 : nil,
+                height: axis == .horizontal ? 1 : nil
+            )
+            .accessibilityHidden(true)
     }
 }

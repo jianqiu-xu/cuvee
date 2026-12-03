@@ -14,6 +14,8 @@ struct MemoriesView: View {
     @FocusState private var searchFocused: Bool
 
     @State private var draft: DraftBottle?
+    @State private var openBottleID: UUID?
+    @State private var didApplyPreview = false
     @State private var query = ""
     @State private var sort: CabinetSort = .newest
     @State private var searchPresented = false
@@ -59,17 +61,25 @@ struct MemoriesView: View {
                     addMenu
                 }
             }
-            .navigationDestination(for: UUID.self) { id in
-                BottleCardView(bottleID: id)
-            }
             .accessibilityAction(named: "Search saved memories") {
                 revealSearch()
             }
+            .overlay {
+                if let openBottleID {
+                    BottleFloatingCard(bottleID: openBottleID) {
+                        self.openBottleID = nil
+                    }
+                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .bottom)))
+                }
+            }
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: openBottleID)
         }
-        .fullScreenCover(item: $draft) { draft in
+        .sheet(item: $draft) { draft in
             CreateBottleFlow(bottleID: draft.id)
                 .environment(store)
+                .presentationDragIndicator(.visible)
         }
+        .onAppear(perform: applyPreviewIfRequested)
         .fullScreenCover(isPresented: $showCamera, onDismiss: cameraDismissed) {
             CameraPicker(isPresented: $showCamera) { image in
                 acceptCamera(image)
@@ -249,19 +259,15 @@ struct MemoriesView: View {
         } else {
             WineCabinetView(
                 bottles: displayed,
-                flatImageData: { store.flatImageData(for: $0) },
-                viewportHeight: height
+                viewportHeight: height,
+                onSelect: { openBottleID = $0 }
             )
         }
     }
 
     private func emptyJournal(height: CGFloat) -> some View {
         ZStack(alignment: .bottom) {
-            WineCabinetView(
-                bottles: [],
-                flatImageData: { _ in nil },
-                viewportHeight: height
-            )
+            WineCabinetView(bottles: [], viewportHeight: height)
             VStack(spacing: 16) {
                 Text("Photograph a bottle to keep a memory of it.")
                     .font(.body)
@@ -320,10 +326,13 @@ struct MemoriesView: View {
     private var memoryList: some View {
         LazyVStack(spacing: 0) {
             ForEach(displayed) { bottle in
-                NavigationLink(value: bottle.id) {
+                Button {
+                    openBottleID = bottle.id
+                } label: {
                     MemoryListRow(bottle: bottle)
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(bottle.cabinetAccessibilityLabel)
+                        .accessibilityHint("Shows the bottle card")
                 }
                 .buttonStyle(CabinetPressButtonStyle())
             }
@@ -331,6 +340,17 @@ struct MemoriesView: View {
         .frame(maxWidth: 720)
         .frame(maxWidth: .infinity)
         .padding(.bottom, 24)
+    }
+
+    private func applyPreviewIfRequested() {
+        guard !didApplyPreview else { return }
+        didApplyPreview = true
+        #if DEBUG
+        guard ProcessInfo.processInfo.arguments.contains("-previewCard"),
+              openBottleID == nil,
+              let first = store.memories.first else { return }
+        openBottleID = first.id
+        #endif
     }
 
     private func resetFilters() {
