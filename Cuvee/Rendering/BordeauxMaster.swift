@@ -201,32 +201,40 @@ private func drawBottle(context: GraphicsContext, bottle: CGSize, visual: Bottle
     body.draw(Image(uiImage: plate), in: labelRect)
 }
 
+/// Cream castle and neck band, traced from the reference. The cabinet projection uses the same path.
+enum BordeauxCastle {
+    static func path(map: (CGFloat, CGFloat) -> CGPoint) -> Path {
+        let teeth: [(CGFloat, CGFloat, CGFloat)] = [
+            (0.340, 0.373, 0.128),
+            (0.396, 0.429, 0.128),
+            (0.462, 0.580, 0.124),
+            (0.632, 0.660, 0.124)
+        ]
+        let baseY: CGFloat = 0.138
+        var path = Path()
+        path.move(to: map(0.335, baseY))
+        path.addLine(to: map(0.335, 0.152))
+        path.addLine(to: map(0.283, 0.154))
+        path.addLine(to: map(0.283, 0.168))
+        path.addLine(to: map(0.708, 0.168))
+        path.addLine(to: map(0.708, 0.154))
+        path.addLine(to: map(0.665, 0.152))
+        path.addLine(to: map(0.665, baseY))
+        for tooth in teeth.reversed() {
+            path.addLine(to: map(tooth.1, baseY))
+            path.addLine(to: map(tooth.1, tooth.2))
+            path.addLine(to: map(tooth.0, tooth.2))
+            path.addLine(to: map(tooth.0, baseY))
+        }
+        path.closeSubpath()
+        return path
+    }
+}
+
 /// Cream castle and neck band, traced from the reference. x0, x1, tip y, in body coordinates.
 private func drawCastle(_ layer: inout GraphicsContext, bottle: CGSize, color: Color) {
     let rect = CGRect(origin: .zero, size: bottle)
-    let teeth: [(CGFloat, CGFloat, CGFloat)] = [
-        (0.340, 0.373, 0.128),
-        (0.396, 0.429, 0.128),
-        (0.462, 0.580, 0.124),
-        (0.632, 0.660, 0.124)
-    ]
-    let baseY: CGFloat = 0.138
-    var path = Path()
-    path.move(to: BordeauxMaster.point(0.335, baseY, in: rect))
-    path.addLine(to: BordeauxMaster.point(0.335, 0.152, in: rect))
-    path.addLine(to: BordeauxMaster.point(0.283, 0.154, in: rect))
-    path.addLine(to: BordeauxMaster.point(0.283, 0.168, in: rect))
-    path.addLine(to: BordeauxMaster.point(0.708, 0.168, in: rect))
-    path.addLine(to: BordeauxMaster.point(0.708, 0.154, in: rect))
-    path.addLine(to: BordeauxMaster.point(0.665, 0.152, in: rect))
-    path.addLine(to: BordeauxMaster.point(0.665, baseY, in: rect))
-    for tooth in teeth.reversed() {
-        path.addLine(to: BordeauxMaster.point(tooth.1, baseY, in: rect))
-        path.addLine(to: BordeauxMaster.point(tooth.1, tooth.2, in: rect))
-        path.addLine(to: BordeauxMaster.point(tooth.0, tooth.2, in: rect))
-        path.addLine(to: BordeauxMaster.point(tooth.0, baseY, in: rect))
-    }
-    path.closeSubpath()
+    let path = BordeauxCastle.path { BordeauxMaster.point($0, $1, in: rect) }
     layer.fill(path, with: .color(color))
     layer.drawLayer { shade in
         shade.clip(to: path)

@@ -17,7 +17,7 @@ struct MemoriesView: View {
     @State private var openBottleID: UUID?
     @State private var didApplyPreview = false
     @State private var query = ""
-    @State private var sort: CabinetSort = .newest
+    @State private var sort: CabinetSort = .oldest
     @State private var searchPresented = false
     @State private var showAlbums = false
     @State private var pickerItem: PhotosPickerItem?
@@ -54,6 +54,7 @@ struct MemoriesView: View {
             .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: searchPresented)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .journalScreen(toolbar: false)
+            .background(CabinetWood.back.ignoresSafeArea(edges: .bottom))
             .navigationBarTitleDisplayMode(.inline)
             .modifier(CabinetToolbar())
             .toolbar {
@@ -225,29 +226,32 @@ struct MemoriesView: View {
 
     private var scrollingContent: some View {
         GeometryReader { proxy in
+            let height = proxy.size.height
+            let isList = dynamicTypeSize.isAccessibilitySize && !displayed.isEmpty
+            let canScroll = isList || WineCabinetView.needsScrolling(bottleCount: displayed.count, viewportHeight: height)
             ScrollViewReader { scrollProxy in
                 ScrollView {
-                    page(height: proxy.size.height)
+                    page(height: height)
                         .background {
-                            GeometryReader { geo in
-                                Color.clear.preference(
-                                    key: PullOffsetKey.self,
-                                    value: geo.frame(in: .named("cabinetScroll")).minY
-                                )
-                            }
+                            CabinetScrollBoundary(onPull: revealSearch)
+                                .allowsHitTesting(false)
+                        }
+                        .background(alignment: .bottom) {
+                            Color.clear.frame(height: 1).id("cabinet-end")
                         }
                         .id("cabinet-top")
                 }
-                .coordinateSpace(name: "cabinetScroll")
-                .scrollBounceBehavior(.always)
+                .scrollDisabled(!canScroll)
+                .scrollBounceBehavior(.basedOnSize)
                 .scrollDismissesKeyboard(.interactively)
-                .onPreferenceChange(PullOffsetKey.self) { offset in
-                    if offset > 56 {
-                        revealSearch()
-                    }
-                }
                 .onChange(of: filterToken) { _, _ in
                     scrollProxy.scrollTo("cabinet-top", anchor: .top)
+                }
+                .onAppear {
+                    guard ProcessInfo.processInfo.arguments.contains("-previewScrollEnd") else { return }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                        scrollProxy.scrollTo("cabinet-end", anchor: .bottom)
+                    }
                 }
             }
         }
@@ -411,7 +415,7 @@ struct MemoriesView: View {
 
     private func resetFilters() {
         query = ""
-        sort = .newest
+        sort = .oldest
     }
 
     private func startCamera() {

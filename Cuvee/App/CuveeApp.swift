@@ -16,7 +16,14 @@ struct CuveeApp: App {
             return BottleStore(previewBottles: [])
         }
         if ProcessInfo.processInfo.arguments.contains("-previewCabinet") {
-            return BottleStore(previewBottles: CabinetPreviewData.samples(14))
+            let arguments = ProcessInfo.processInfo.arguments
+            var count = 14
+            if let index = arguments.firstIndex(of: "-cabinetCount"),
+               arguments.indices.contains(index + 1),
+               let requested = Int(arguments[index + 1]) {
+                count = max(0, requested)
+            }
+            return BottleStore(previewBottles: CabinetPreviewData.samples(count))
         }
         #endif
         return BottleStore()

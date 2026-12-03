@@ -166,18 +166,25 @@ enum CabinetPreviewData {
             ("Casa Luma", "2021", "Rioja", "", "Tempranillo", 4),
             ("North Slope", "2017", "Napa", "Oakville", "Cabernet Sauvignon", nil)
         ]
+        let capsules = ["973D3D", "A33B38", "5C3A55", "8C6A3E"]
         return (0..<count).map { offset in
             let seed = seeds[offset % seeds.count]
-            return bottle(
+            // Offset 0 is the oldest, so the resting cabinet fills from the first seed.
+            var record = bottle(
                 producer: seed.0,
                 vintage: seed.1,
                 region: seed.2,
                 appellation: seed.3,
                 grape: seed.4,
                 score: seed.5,
-                minutesAgo: offset + 1,
+                minutesAgo: count - offset + 1,
                 index: offset + 1
             )
+            record.appearance = BottleAppearance(
+                glassHex: offset % seeds.count == 5 ? "3E5340" : nil,
+                capsuleHex: capsules[offset % capsules.count]
+            )
+            return record
         }
     }
 }
