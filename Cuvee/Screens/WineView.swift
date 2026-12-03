@@ -6,6 +6,7 @@ struct WineView: View {
     @Environment(\.dismiss) private var dismiss
 
     let bottleID: UUID
+    var primaryTitle: String? = nil
     var onContinue: (() -> Void)?
     var onClose: (() -> Void)?
 
@@ -99,7 +100,7 @@ struct WineView: View {
             }
             .scrollDismissesKeyboard(.interactively)
 
-            PrimaryButton(title: onContinue == nil ? "Save" : "Continue") {
+            PrimaryButton(title: primaryTitle ?? (onContinue == nil ? "Save" : "Continue")) {
                 save()
                 if let onContinue {
                     onContinue()

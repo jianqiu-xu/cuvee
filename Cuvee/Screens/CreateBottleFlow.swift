@@ -1,37 +1,26 @@
 import SwiftUI
 
-enum CreateRoute: Hashable {
-    case wine
-    case share
-}
-
+/// Photo is already stored. Identify with the sample reader, then confirm to save.
 struct CreateBottleFlow: View {
     @Environment(BottleStore.self) private var store
     @Environment(\.dismiss) private var dismiss
 
     let bottleID: UUID
-    @State private var path = NavigationPath()
 
     var body: some View {
-        NavigationStack(path: $path) {
-            ImpressionSheet(
+        NavigationStack {
+            WineView(
                 bottleID: bottleID,
-                onContinue: { path.append(CreateRoute.wine) },
+                primaryTitle: "Confirm",
+                onContinue: confirm,
                 onClose: close
             )
-            .navigationDestination(for: CreateRoute.self) { route in
-                switch route {
-                case .wine:
-                    WineView(
-                        bottleID: bottleID,
-                        onContinue: { path.append(CreateRoute.share) },
-                        onClose: close
-                    )
-                case .share:
-                    ShareCardView(bottleID: bottleID, offersSave: true, onClose: close)
-                }
-            }
         }
+    }
+
+    private func confirm() {
+        store.includeInMemories(bottleID)
+        dismiss()
     }
 
     private func close() {

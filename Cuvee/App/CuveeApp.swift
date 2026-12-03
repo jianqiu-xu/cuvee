@@ -6,7 +6,17 @@ struct CuveeApp: App {
 
     init() {
         JournalNavigation.apply()
-        _store = State(initialValue: BottleStore())
+        let store = Self.makeStore()
+        _store = State(initialValue: store)
+    }
+
+    private static func makeStore() -> BottleStore {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-previewCabinet") {
+            return BottleStore(previewBottles: CabinetPreviewData.samples(14))
+        }
+        #endif
+        return BottleStore()
     }
 
     var body: some Scene {
