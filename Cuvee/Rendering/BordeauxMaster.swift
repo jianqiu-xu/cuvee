@@ -283,10 +283,21 @@ enum BottleLabelCompositor {
         let height = max(16, (Int(pointSize.height) / 4) * 4)
         let key = "\(width)x\(height)|\(visual.cacheKey)"
         if let cached = cache[key] { return cached }
-        let flat = drawFlat(visual, CGSize(width: width, height: height))
+        let flat = flatImage(for: visual, pointSize: CGSize(width: width, height: height))
         let warped = warp(flat)
         cache[key] = warped
         return warped
+    }
+
+    /// The label plate before the upright cylinder warp. The reclining bottle maps this into its own curve.
+    static func flatImage(for visual: BottleVisual, pointSize: CGSize) -> UIImage {
+        let width = max(12, (Int(pointSize.width) / 4) * 4)
+        let height = max(16, (Int(pointSize.height) / 4) * 4)
+        let key = "flat|\(width)x\(height)|\(visual.cacheKey)"
+        if let cached = cache[key] { return cached }
+        let flat = drawFlat(visual, CGSize(width: width, height: height))
+        cache[key] = flat
+        return flat
     }
 
     private static func drawFlat(_ visual: BottleVisual, _ size: CGSize) -> UIImage {
