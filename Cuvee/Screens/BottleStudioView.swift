@@ -25,6 +25,8 @@ struct BottleStudioView: View {
         case 2: "Same bottle, four capsules"
         case 3: "Cabinet cell size"
         case 4: "Previous drawing and this one"
+        case 5: "Reclining master and the approved artwork"
+        case 6: "Reclining glass, capsule and label"
         default: "Master bottle"
         }
     }
@@ -40,10 +42,39 @@ struct BottleStudioView: View {
             cellRow
         case 4:
             comparison
+        case 5:
+            recliningMasterCompare
+        case 6:
+            recliningVariants
         default:
             MasterBottleView(visual: Self.master, alignment: .center)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .padding(.horizontal, 36)
+        }
+    }
+
+    /// Left is the composited asset. Right is bottle_master.png, unchanged.
+    private var recliningMasterCompare: some View {
+        HStack(alignment: .bottom, spacing: 8) {
+            RecliningBottleView(visual: Self.recliningMaster, showsMasterArtwork: true)
+            Image("RecliningBottleMaster")
+                .resizable()
+                .interpolation(.high)
+                .aspectRatio(RecliningBottleCanvas.aspect, contentMode: .fit)
+        }
+        .padding(8)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(CabinetWood.back)
+    }
+
+    private var recliningVariants: some View {
+        let columns = [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)]
+        return LazyVGrid(columns: columns, spacing: 8) {
+            ForEach(Array(Self.recliningVariantsList.enumerated()), id: \.offset) { _, visual in
+                RecliningBottleView(visual: visual)
+                    .frame(height: 280)
+                    .background(CabinetWood.back)
+            }
         }
     }
 
@@ -110,6 +141,50 @@ struct BottleStudioView: View {
               let page = Int(arguments[index + 1]) else { return 0 }
         return page
     }
+
+    static let recliningMaster = BottleVisual(
+        glassHex: RecliningBottleCanvas.glassHex,
+        capsuleHex: RecliningBottleCanvas.capsuleHex,
+        producer: "Domaine Sample",
+        vintage: "2019",
+        region: "Burgundy",
+        appellation: "Volnay"
+    )
+
+    static let recliningVariantsList: [BottleVisual] = [
+        BottleVisual(
+            glassHex: RecliningBottleCanvas.glassHex,
+            capsuleHex: "973D3D",
+            producer: "Domaine Sample",
+            vintage: "2019",
+            region: "Burgundy",
+            appellation: "Volnay"
+        ),
+        BottleVisual(
+            glassHex: "3E5340",
+            capsuleHex: "5C3A55",
+            producer: "Quiet Farm",
+            vintage: "2018",
+            region: "Loire",
+            appellation: "Sancerre"
+        ),
+        BottleVisual(
+            glassHex: "2C2628",
+            capsuleHex: "8C6A3E",
+            producer: "Hill House",
+            region: "Piedmont",
+            appellation: "Barolo"
+        ),
+        BottleVisual(
+            glassHex: RecliningBottleCanvas.glassHex,
+            capsuleHex: "A33B38",
+            producer: "North Slope",
+            vintage: "2017",
+            region: "Napa",
+            labelImage: sampleLabelPhoto(),
+            labelToken: "geometric-sample"
+        )
+    ]
 
     static let master = BottleVisual(
         producer: "Domaine Sample",

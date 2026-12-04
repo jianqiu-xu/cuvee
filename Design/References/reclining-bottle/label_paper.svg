@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 12 145 258" width="580" height="1032">
+<title>Cuvee — reclining Bordeaux master bottle</title>
+<desc>Original editable vector tracing of the supplied cabinet crop. All geometry uses a shared coordinate system. No embedded raster.</desc>
+<defs><clipPath id="glass-clip"><path d="M 86.8,54 C 91.5,47 99.7,46 107.8,50.8 C 115.7,55.3 119.4,62.3 120.4,70.8 L 120.2,76 C 137.1,90.5 142.7,106.1 139.3,122.8 L 126.9,207.9 L 120.2,248.9 C 119.1,255.8 116.1,261.3 113.1,265.5 L 16.2,265.5 C 8.7,259.5 3.9,251.8 4.7,240.4 C 5.4,232.9 10.7,215.5 16.8,197.9 L 40.4,121.6 C 45.4,99.4 61.1,80.1 82.2,71.4 L 86.8,54 Z"/></clipPath><clipPath id="label-clip"><path d="M 38.4,126.1 C 64.3,103.4 105.7,105.7 135.4,142.5 L 124.8,209.3 C 100.5,174.0 52.9,160.0 18.5,193.8 Z"/></clipPath></defs>
+<g id="label"><path id="label-paper" fill="#efd5ae" d="M 38.4,126.1 C 64.3,103.4 105.7,105.7 135.4,142.5 L 124.8,209.3 C 100.5,174.0 52.9,160.0 18.5,193.8 Z"/><g clip-path="url(#label-clip)"><path fill="#f9e5c4" opacity=".46" d="M37 119 Q51 108 68 105 L41 184 L17 197 Z"/><path fill="#caa477" opacity=".57" d="M125 130 L137 140 L125 212 L112 195 Z"/><path fill="#fff2d7" opacity=".27" d="M39 126 Q71 101 110 121 L116 124 Q72 107 38 130 Z"/></g></g>
+</svg>
