@@ -58,21 +58,64 @@ struct JournalScreen: ViewModifier {
         if showsToolbar {
             if #available(iOS 26, *) {
                 content
+                    .preferredColorScheme(.light)
                     .background(Color.cuveePaper.ignoresSafeArea())
                     .toolbarBackground(.automatic, for: .navigationBar)
             } else {
                 content
+                    .preferredColorScheme(.light)
                     .background(Color.cuveePaper.ignoresSafeArea())
                     .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
                     .toolbarBackground(.visible, for: .navigationBar)
             }
         } else {
-            content.background(Color.cuveePaper.ignoresSafeArea())
+            content
+                .preferredColorScheme(.light)
+                .background(Color.cuveePaper.ignoresSafeArea())
         }
     }
 }
 
-/// The cabinet bar stays clear so the glass plus button sits on the shelves.
+/// Clears the paper navigation bar so the cabinet wood runs under the status bar.
+struct CabinetStatusBarChrome: UIViewControllerRepresentable {
+    func makeUIViewController(context: Context) -> Controller { Controller() }
+
+    func updateUIViewController(_ controller: Controller, context: Context) {
+        controller.apply()
+    }
+
+    final class Controller: UIViewController {
+        override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
+
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            apply()
+        }
+
+        override func didMove(toParent parent: UIViewController?) {
+            super.didMove(toParent: parent)
+            apply()
+        }
+
+        func apply() {
+            view.backgroundColor = .clear
+            view.isUserInteractionEnabled = false
+            guard let bar = navigationController?.navigationBar else { return }
+            let appearance = UINavigationBarAppearance()
+            appearance.configureWithTransparentBackground()
+            appearance.shadowColor = .clear
+            bar.standardAppearance = appearance
+            bar.scrollEdgeAppearance = appearance
+            bar.compactAppearance = appearance
+            bar.isTranslucent = true
+            bar.barStyle = .black
+            bar.overrideUserInterfaceStyle = .dark
+            setNeedsStatusBarAppearanceUpdate()
+        }
+    }
+}
+
+/// The cabinet bar stays clear so the wood shows through.
 struct CabinetToolbar: ViewModifier {
     func body(content: Content) -> some View {
         if #available(iOS 26, *) {

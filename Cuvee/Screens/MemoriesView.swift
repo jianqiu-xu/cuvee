@@ -1,4 +1,3 @@
-import PhotosUI
 import SwiftUI
 import UIKit
 
@@ -19,13 +18,10 @@ struct MemoriesView: View {
     @State private var query = ""
     @State private var sort: CabinetSort = .oldest
     @State private var searchPresented = false
-    @State private var showAlbums = false
-    @State private var pickerItem: PhotosPickerItem?
     @State private var showCamera = false
     @State private var cameraBottleID: UUID?
     @State private var cameraKept = false
     @State private var photoError: String?
-    @State private var previewMenu = false
 
     private var displayed: [Bottle] {
         MemoryCabinet.displayed(
@@ -39,29 +35,25 @@ struct MemoriesView: View {
         "\(query)|\(sort.rawValue)"
     }
 
-    private var cameraAvailable: Bool {
-        UIImagePickerController.isSourceTypeAvailable(.camera)
-    }
-
     var body: some View {
         NavigationStack {
-            VStack(spacing: 0) {
-                if searchPresented {
-                    searchDrawer
+            ZStack {
+                CabinetWood.back.ignoresSafeArea()
+                VStack(spacing: 0) {
+                    if searchPresented {
+                        searchDrawer
+                    }
+                    scrollingContent
+                        .ignoresSafeArea(edges: searchPresented ? .bottom : [.top, .bottom])
                 }
-                scrollingContent
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: searchPresented)
             }
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: searchPresented)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .journalScreen(toolbar: false)
-            .background(CabinetWood.back.ignoresSafeArea(edges: .bottom))
-            .navigationBarTitleDisplayMode(.inline)
-            .modifier(CabinetToolbar())
-            .toolbar {
-                ToolbarItem(placement: .primaryAction) {
-                    addMenu
-                }
-            }
+            .background(CabinetWood.back.ignoresSafeArea())
+            .preferredColorScheme(.dark)
+            .toolbarBackground(.hidden, for: .navigationBar)
+            .toolbarColorScheme(.dark, for: .navigationBar)
+            .background(CabinetStatusBarChrome())
             .accessibilityAction(named: "Search saved memories") {
                 revealSearch()
             }
@@ -73,15 +65,14 @@ struct MemoriesView: View {
                     .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .bottom)))
                 }
             }
-            .overlay(alignment: .topTrailing) {
-                if previewMenu {
-                    previewAddMenu
-                        .padding(.top, 4)
-                        .padding(.trailing, 12)
-                }
+            .overlay(alignment: .bottomTrailing) {
+                CorkscrewButton(action: openCapture)
+                    .padding(.trailing, 18)
+                    .padding(.bottom, 10)
             }
             .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: openBottleID)
         }
+        .background(CabinetWood.back.ignoresSafeArea())
         .sheet(item: $draft) { draft in
             CreateBottleFlow(bottleID: draft.id)
                 .environment(store)
@@ -89,15 +80,15 @@ struct MemoriesView: View {
         }
         .onAppear(perform: applyPreviewIfRequested)
         .fullScreenCover(isPresented: $showCamera, onDismiss: cameraDismissed) {
-            CameraPicker(isPresented: $showCamera) { image in
+            CabinetCameraScreen(isPresented: $showCamera, onImage: { image in
                 acceptCamera(image)
-            }
+                if cameraKept {
+                    showCamera = false
+                }
+            }, onUnreadable: {
+                photoError = "That photo could not be read."
+            })
             .ignoresSafeArea()
-        }
-        .photosPicker(isPresented: $showAlbums, selection: $pickerItem, matching: .images)
-        .onChange(of: pickerItem) { _, item in
-            guard let item else { return }
-            Task { await loadAlbum(item) }
         }
         .onChange(of: searchPresented) { _, presented in
             if presented {
@@ -168,6 +159,7 @@ struct MemoriesView: View {
         .padding(.top, 4)
         .padding(.bottom, 8)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .preferredColorScheme(.light)
     }
 
     private var sortMenu: some View {
@@ -188,40 +180,6 @@ struct MemoriesView: View {
         }
         .accessibilityLabel("Sort memories")
         .accessibilityValue(sort.title)
-    }
-
-    private var addMenu: some View {
-        Menu {
-            addMenuItems
-        } label: {
-            Image(systemName: "plus")
-                .font(.body.weight(.semibold))
-                .foregroundStyle(Color.cuveeInk)
-                .frame(width: 44, height: 44)
-                .liquidGlassCircle()
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Add a memory")
-        .accessibilityHint(addHint)
-    }
-
-    private var addHint: String {
-        cameraAvailable ? "Camera or Albums" : "Albums. Camera is unavailable."
-    }
-
-    @ViewBuilder
-    private var addMenuItems: some View {
-        Button {
-            startCamera()
-        } label: {
-            Label("Camera", systemImage: "camera")
-        }
-        .disabled(!cameraAvailable)
-        Button {
-            showAlbums = true
-        } label: {
-            Label("Albums", systemImage: "photo.on.rectangle")
-        }
     }
 
     private var scrollingContent: some View {
@@ -289,42 +247,14 @@ struct MemoriesView: View {
                     .foregroundStyle(Color.cuveeMuted)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
-                photographMenu
-                    .accessibilityLabel("Photograph a bottle")
-                    .accessibilityHint(addHint)
             }
             .frame(maxWidth: 320)
             .padding(20)
             .background(Color.cuveePaper.opacity(0.94), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             .padding(.horizontal, 24)
-            .padding(.bottom, 28)
+            .padding(.bottom, 88)
         }
         .frame(height: height)
-    }
-
-    @ViewBuilder
-    private var photographMenu: some View {
-        if #available(iOS 26, *) {
-            Menu {
-                addMenuItems
-            } label: {
-                Text("Photograph a bottle")
-                    .font(.body.weight(.semibold))
-                    .frame(maxWidth: .infinity, minHeight: 44)
-            }
-            .buttonStyle(.glassProminent)
-            .tint(Color.cuveeWine)
-        } else {
-            Menu {
-                addMenuItems
-            } label: {
-                Text("Photograph a bottle")
-                    .font(.body.weight(.semibold))
-                    .frame(maxWidth: .infinity, minHeight: 44)
-                    .modifier(ProminentGlassFallback())
-            }
-            .buttonStyle(.plain)
-        }
     }
 
     private var noMatches: some View {
@@ -378,8 +308,8 @@ struct MemoriesView: View {
         didApplyPreview = true
         #if DEBUG
         let arguments = ProcessInfo.processInfo.arguments
-        if arguments.contains("-previewMenu") {
-            previewMenu = true
+        if arguments.contains("-previewCamera") {
+            openCapture()
         }
         guard arguments.contains("-previewCard"),
               openBottleID == nil,
@@ -388,38 +318,14 @@ struct MemoriesView: View {
         #endif
     }
 
-    /// The Camera / Albums actions, shown for a screenshot when the menu cannot be tapped.
-    private var previewAddMenu: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Button {
-                startCamera()
-            } label: {
-                Label("Camera", systemImage: "camera")
-                    .foregroundStyle(cameraAvailable ? Color.cuveeInk : Color.cuveeMuted)
-                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            }
-            .disabled(!cameraAvailable)
-            Button {
-                showAlbums = true
-            } label: {
-                Label("Albums", systemImage: "photo.on.rectangle")
-                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            }
-        }
-        .padding(.horizontal, 12)
-        .frame(width: 220)
-        .liquidGlassSurface(cornerRadius: 16)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Add a memory")
-    }
-
     private func resetFilters() {
         query = ""
         sort = .oldest
     }
 
-    private func startCamera() {
-        guard cameraAvailable, draft == nil, !showCamera else { return }
+    /// Opens the camera directly. The album control lives on that screen.
+    private func openCapture() {
+        guard draft == nil, !showCamera else { return }
         let bottle = store.createDraft()
         cameraBottleID = bottle.id
         cameraKept = false
@@ -430,9 +336,6 @@ struct MemoriesView: View {
         guard let id = cameraBottleID else { return }
         if savePhoto(image, bottleID: id) {
             cameraKept = true
-        } else {
-            store.discardIfUnsaved(id)
-            cameraBottleID = nil
         }
     }
 
@@ -444,25 +347,6 @@ struct MemoriesView: View {
         }
         cameraBottleID = nil
         cameraKept = false
-    }
-
-    private func loadAlbum(_ item: PhotosPickerItem) async {
-        defer { pickerItem = nil }
-        do {
-            guard let data = try await item.loadTransferable(type: Data.self),
-                  let image = UIImage(data: data) else {
-                photoError = "That photo could not be read."
-                return
-            }
-            let bottle = store.createDraft()
-            guard savePhoto(image, bottleID: bottle.id) else {
-                store.discardIfUnsaved(bottle.id)
-                return
-            }
-            draft = DraftBottle(id: bottle.id)
-        } catch {
-            photoError = "That photo could not be read."
-        }
     }
 
     private func savePhoto(_ image: UIImage, bottleID: UUID) -> Bool {

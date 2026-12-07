@@ -48,7 +48,6 @@ struct CuveeApp: App {
                 .environment(store)
                 // Swap this for a real identifier later. The sample does not call a model.
                 .environment(\.bottleIdentifier, SampleBottleIdentifier())
-                .preferredColorScheme(.light)
                 .tint(Color.cuveeWine)
         }
     }
