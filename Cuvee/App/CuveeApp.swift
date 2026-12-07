@@ -46,8 +46,7 @@ struct CuveeApp: App {
         WindowGroup {
             root
                 .environment(store)
-                // Swap this for a real identifier later. The sample does not call a model.
-                .environment(\.bottleIdentifier, SampleBottleIdentifier())
+                .environment(\.bottleIdentifier, OpenAIWineLookup())
                 .tint(Color.cuveeWine)
         }
     }

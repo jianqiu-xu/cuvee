@@ -5,3 +5,7 @@ DerivedData/
 build/
 .swiftpm/
 *.moved-aside
+
+# Wine-lookup key. One line, or CUVEE_OPENAI_API_KEY=...
+# The app also reads the CUVEE_OPENAI_API_KEY environment variable.
+OpenAI.local
