@@ -18,6 +18,7 @@ struct WineView: View {
     @State private var grape = ""
     @State private var matchConfidence: Double?
     @State private var suggestionIsSample = false
+    @State private var lookupFailure: String?
     @State private var storedLesson = ""
     @State private var lessonChosen = false
     @State private var baselineRegion = ""
@@ -40,8 +41,13 @@ struct WineView: View {
             if ready {
                 form
             } else {
-                ProgressView()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                VStack(spacing: 16) {
+                    ProgressView()
+                    Text("Reading the label…")
+                        .font(.subheadline)
+                        .foregroundStyle(Color.cuveeMuted)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .journalScreen()
@@ -75,7 +81,13 @@ struct WineView: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
-                    if suggestionIsSample {
+                    if let lookupFailure {
+                        Text(lookupFailure)
+                            .font(.subheadline)
+                            .foregroundStyle(Color.cuveeWine)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityLabel(lookupFailure)
+                    } else if suggestionIsSample {
                         Text(sampleLine)
                             .font(.subheadline)
                             .foregroundStyle(Color.cuveeMuted)
@@ -132,7 +144,22 @@ struct WineView: View {
     private func offerSuggestionIfNeeded() async {
         guard let bottle = store.bottle(id: bottleID), !bottle.identity.suggestionApplied else { return }
         let photo = store.originalPhotoData(for: bottleID) ?? Data()
-        let suggestion = await identifier.identify(originalPhoto: photo)
+        let suggestion: IdentitySuggestion
+        do {
+            suggestion = try await identifier.identify(originalPhoto: photo)
+        } catch is CancellationError {
+            return
+        } catch let failure as WineLookupFailure {
+            guard !Task.isCancelled else { return }
+            lookupFailure = failure.message
+            return
+        } catch let error as URLError where error.code == .cancelled {
+            return
+        } catch {
+            guard !Task.isCancelled else { return }
+            lookupFailure = WineLookupFailure.couldNotRead.message
+            return
+        }
         guard !Task.isCancelled else { return }
         guard let latest = store.bottle(id: bottleID), !latest.identity.suggestionApplied else { return }
         var identity = latest.identity
@@ -144,6 +171,7 @@ struct WineView: View {
         if identity.matchConfidence == nil { identity.matchConfidence = suggestion.matchConfidence }
         identity.suggestionApplied = true
         identity.suggestionIsSample = suggestion.isSample
+        lookupFailure = nil
         store.updateIdentity(bottleID, identity)
     }
 

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Photo is already stored. Identify with the sample reader, then confirm to save.
+/// Photo is already stored. Look up the wine, then confirm to save.
 struct CreateBottleFlow: View {
     @Environment(BottleStore.self) private var store
     @Environment(\.dismiss) private var dismiss

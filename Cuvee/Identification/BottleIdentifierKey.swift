@@ -1,7 +1,7 @@
 import SwiftUI
 
 private struct BottleIdentifierKey: EnvironmentKey {
-    static let defaultValue: any BottleIdentifying = SampleBottleIdentifier()
+    static let defaultValue: any BottleIdentifying = OpenAIWineLookup()
 }
 
 extension EnvironmentValues {

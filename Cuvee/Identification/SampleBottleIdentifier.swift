@@ -1,8 +1,8 @@
 import Foundation
 
-/// Fixed sample fields. Does not read the photo and does not call a model.
+/// Fixed sample fields for cabinet previews. The camera path does not use this.
 struct SampleBottleIdentifier: BottleIdentifying {
-    func identify(originalPhoto: Data) async -> IdentitySuggestion {
+    func identify(originalPhoto: Data) async throws -> IdentitySuggestion {
         _ = originalPhoto
         return IdentitySuggestion(
             producer: "Domaine Sample",

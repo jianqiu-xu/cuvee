@@ -11,8 +11,9 @@ struct IdentitySuggestion: Equatable, Sendable {
     var isSample: Bool
 }
 
-/// Suggests identity fields from a bottle photo.
-/// Version one ships `SampleBottleIdentifier`, which does not call a model.
+/// Reads identity fields from a bottle photo.
+/// The camera, wine sheet, and cabinet call this protocol.
+/// Another provider replaces the implementation, not those screens.
 protocol BottleIdentifying: Sendable {
-    func identify(originalPhoto: Data) async -> IdentitySuggestion
+    func identify(originalPhoto: Data) async throws -> IdentitySuggestion
 }

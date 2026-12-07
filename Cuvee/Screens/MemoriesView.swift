@@ -308,6 +308,10 @@ struct MemoriesView: View {
         didApplyPreview = true
         #if DEBUG
         let arguments = ProcessInfo.processInfo.arguments
+        if arguments.contains("-previewWine") {
+            presentPreviewWineSheet()
+            return
+        }
         if arguments.contains("-previewCamera") {
             openCapture()
         }
@@ -322,6 +326,23 @@ struct MemoriesView: View {
         query = ""
         sort = .oldest
     }
+
+    #if DEBUG
+    /// Opens the wine sheet on a fresh photo so the lookup can be screenshotted.
+    private func presentPreviewWineSheet() {
+        let bottle = store.createDraft()
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 32, height: 48), format: format).image { context in
+            UIColor(red: 0.35, green: 0.12, blue: 0.16, alpha: 1).setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 32, height: 48))
+        }
+        if let jpeg = ImageEncoding.jpeg(image) {
+            try? store.storeOriginalPhoto(bottle.id, jpeg: jpeg)
+        }
+        draft = DraftBottle(id: bottle.id)
+    }
+    #endif
 
     /// Opens the camera directly. The album control lives on that screen.
     private func openCapture() {
