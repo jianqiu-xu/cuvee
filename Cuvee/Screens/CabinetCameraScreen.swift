@@ -92,24 +92,6 @@ struct CabinetCameraScreen: View {
     }
 }
 
-/// Solid burgundy circle and a white corkscrew, the same accent as the rest of Cuvee.
-struct CorkscrewButton: View {
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            CorkscrewGlyph()
-                .stroke(.white, style: StrokeStyle(lineWidth: 2.4, lineCap: .round, lineJoin: .round))
-                .frame(width: 28, height: 28)
-                .frame(width: 60, height: 60)
-                .background(Color.cuveeWine, in: Circle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Add a memory")
-        .accessibilityHint("Opens the camera")
-    }
-}
-
 struct CorkscrewGlyph: Shape {
     func path(in rect: CGRect) -> Path {
         let side = min(rect.width, rect.height)

@@ -35,10 +35,10 @@ struct CuveeApp: App {
         if ProcessInfo.processInfo.arguments.contains("-previewStudio") {
             BottleStudioView()
         } else {
-            MemoriesView()
+            AppShell()
         }
         #else
-        MemoriesView()
+        AppShell()
         #endif
     }
 

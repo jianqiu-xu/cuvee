@@ -4,6 +4,11 @@ import SwiftUI
 struct BottleFloatingCard: View {
     @Environment(BottleStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.cuveeReduceAnimations) private var reduceAnimations
+
+    private var motionsReduced: Bool {
+        reduceMotion || reduceAnimations
+    }
 
     let bottleID: UUID
     var onDismiss: () -> Void
@@ -28,7 +33,7 @@ struct BottleFloatingCard: View {
 
             if let bottle {
                 card(bottle)
-                    .offset(y: reduceMotion ? 0 : max(drag, 0))
+                    .offset(y: motionsReduced ? 0 : max(drag, 0))
                     .gesture(dismissDrag)
                     .padding(.horizontal, 20)
             }
@@ -186,13 +191,13 @@ struct BottleFloatingCard: View {
     private var dismissDrag: some Gesture {
         DragGesture(minimumDistance: 16)
             .onChanged { value in
-                guard !reduceMotion else { return }
+                guard !motionsReduced else { return }
                 drag = max(0, value.translation.height)
             }
             .onEnded { value in
                 if value.translation.height > 72 {
                     onDismiss()
-                } else if reduceMotion {
+                } else if motionsReduced {
                     drag = 0
                 } else {
                     withAnimation(.easeOut(duration: 0.2)) {
