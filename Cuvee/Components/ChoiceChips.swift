@@ -129,25 +129,43 @@ struct WrappingHStack: Layout {
     var lineSpacing: CGFloat = 8
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        arrange(maxWidth: usableWidth(proposal.width), subviews: subviews).size
+        finiteSize(arrange(maxWidth: containerWidth(proposal.width), subviews: subviews).size)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let frames = arrange(maxWidth: bounds.width, subviews: subviews).frames
+        let maxWidth = containerWidth(bounds.width) ?? containerWidth(proposal.width)
+        let frames = arrange(maxWidth: maxWidth, subviews: subviews).frames
+        let originX = finite(bounds.minX, fallback: 0)
+        let originY = finite(bounds.minY, fallback: 0)
         for (subview, frame) in zip(subviews, frames) {
+            let width = finite(frame.width, fallback: 44)
+            let height = finite(frame.height, fallback: 44)
             subview.place(
-                at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
-                proposal: ProposedViewSize(width: frame.width, height: frame.height)
+                at: CGPoint(
+                    x: finite(originX + frame.minX, fallback: originX),
+                    y: finite(originY + frame.minY, fallback: originY)
+                ),
+                anchor: .topLeading,
+                proposal: ProposedViewSize(width: max(width, 0), height: max(height, 0))
             )
         }
     }
 
-    private func usableWidth(_ proposed: CGFloat?) -> CGFloat {
-        guard let proposed, proposed > 1 else { return .greatestFiniteMagnitude }
+    /// The width the row can wrap against. Zero, nil, and non-finite proposals are not a measured width.
+    private func containerWidth(_ proposed: CGFloat?) -> CGFloat? {
+        guard let proposed, proposed.isFinite, proposed > 1 else { return nil }
         return proposed
     }
 
-    private func arrange(maxWidth: CGFloat, subviews: Subviews) -> (size: CGSize, frames: [CGRect]) {
+    private func measuredSize(of subview: LayoutSubview) -> CGSize {
+        let size = subview.sizeThatFits(.unspecified)
+        return CGSize(
+            width: size.width.isFinite ? max(size.width, 0) : 44,
+            height: size.height.isFinite ? max(size.height, 0) : 44
+        )
+    }
+
+    private func arrange(maxWidth: CGFloat?, subviews: Subviews) -> (size: CGSize, frames: [CGRect]) {
         var frames: [CGRect] = []
         var x: CGFloat = 0
         var y: CGFloat = 0
@@ -155,8 +173,8 @@ struct WrappingHStack: Layout {
         var usedWidth: CGFloat = 0
 
         for subview in subviews {
-            let size = subview.sizeThatFits(.unspecified)
-            if x > 0, x + size.width > maxWidth {
+            let size = measuredSize(of: subview)
+            if let maxWidth, x > 0, x + size.width > maxWidth {
                 x = 0
                 y += rowHeight + lineSpacing
                 rowHeight = 0
@@ -167,8 +185,26 @@ struct WrappingHStack: Layout {
             usedWidth = max(usedWidth, x - spacing)
         }
 
-        let height = frames.isEmpty ? 0 : y + rowHeight
-        let width = maxWidth.isFinite ? maxWidth : usedWidth
-        return (CGSize(width: width, height: height), frames)
+        let contentWidth = frames.isEmpty ? 0 : usedWidth
+        let contentHeight = frames.isEmpty ? 0 : y + rowHeight
+        let width = maxWidth ?? contentWidth
+        return (
+            CGSize(
+                width: finite(width, fallback: contentWidth),
+                height: finite(contentHeight, fallback: 0)
+            ),
+            frames
+        )
+    }
+
+    private func finite(_ value: CGFloat, fallback: CGFloat) -> CGFloat {
+        value.isFinite ? value : fallback
+    }
+
+    private func finiteSize(_ size: CGSize) -> CGSize {
+        CGSize(
+            width: max(0, finite(size.width, fallback: 0)),
+            height: max(0, finite(size.height, fallback: 0))
+        )
     }
 }
