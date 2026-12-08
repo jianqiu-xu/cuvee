@@ -8,8 +8,14 @@ struct DraftBottle: Identifiable {
 struct MemoriesView: View {
     @Environment(BottleStore.self) private var store
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.cuveeReduceAnimations) private var reduceAnimations
+
+    var photographRequest: Int = 0
+
+    private var motionsReduced: Bool {
+        reduceMotion || reduceAnimations
+    }
     @FocusState private var searchFocused: Bool
 
     @State private var draft: DraftBottle?
@@ -46,7 +52,7 @@ struct MemoriesView: View {
                     scrollingContent
                         .ignoresSafeArea(edges: searchPresented ? .bottom : [.top, .bottom])
                 }
-                .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: searchPresented)
+                .animation(motionsReduced ? nil : .easeOut(duration: 0.2), value: searchPresented)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(CabinetWood.back.ignoresSafeArea())
@@ -62,23 +68,28 @@ struct MemoriesView: View {
                     BottleFloatingCard(bottleID: openBottleID) {
                         self.openBottleID = nil
                     }
-                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .bottom)))
+                    .transition(motionsReduced ? .opacity : .opacity.combined(with: .move(edge: .bottom)))
                 }
             }
-            .overlay(alignment: .bottomTrailing) {
-                CorkscrewButton(action: openCapture)
-                    .padding(.trailing, 18)
-                    .padding(.bottom, 10)
-            }
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: openBottleID)
+            .animation(motionsReduced ? nil : .easeOut(duration: 0.2), value: openBottleID)
         }
+        .cuveeChromeHidden(openBottleID != nil || showCamera || draft != nil)
         .background(CabinetWood.back.ignoresSafeArea())
         .sheet(item: $draft) { draft in
             CreateBottleFlow(bottleID: draft.id)
                 .environment(store)
                 .presentationDragIndicator(.visible)
         }
-        .onAppear(perform: applyPreviewIfRequested)
+        .onAppear {
+            applyPreviewIfRequested()
+            if photographRequest > 0 {
+                openCapture()
+            }
+        }
+        .onChange(of: photographRequest) { _, request in
+            guard request > 0 else { return }
+            openCapture()
+        }
         .fullScreenCover(isPresented: $showCamera, onDismiss: cameraDismissed) {
             CabinetCameraScreen(isPresented: $showCamera, onImage: { image in
                 acceptCamera(image)
@@ -184,12 +195,14 @@ struct MemoriesView: View {
 
     private var scrollingContent: some View {
         GeometryReader { proxy in
-            let height = proxy.size.height
+            let clearance = proxy.safeAreaInsets.bottom + TabBarMetrics.clearance(accessibility: dynamicTypeSize.isAccessibilitySize)
+            let height = max(0, proxy.size.height - clearance)
             let isList = dynamicTypeSize.isAccessibilitySize && !displayed.isEmpty
             let canScroll = isList || WineCabinetView.needsScrolling(bottleCount: displayed.count, viewportHeight: height)
             ScrollViewReader { scrollProxy in
                 ScrollView {
                     page(height: height)
+                        .padding(.bottom, clearance)
                         .background {
                             CabinetScrollBoundary(onPull: revealSearch)
                                 .allowsHitTesting(false)
@@ -252,7 +265,7 @@ struct MemoriesView: View {
             .padding(20)
             .background(Color.cuveePaper.opacity(0.94), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             .padding(.horizontal, 24)
-            .padding(.bottom, 88)
+            .padding(.bottom, 20)
         }
         .frame(height: height)
     }
@@ -308,6 +321,11 @@ struct MemoriesView: View {
         didApplyPreview = true
         #if DEBUG
         let arguments = ProcessInfo.processInfo.arguments
+        if arguments.contains("-previewRetainCabinet") {
+            query = "Quiet"
+            sort = .newest
+            searchPresented = true
+        }
         if arguments.contains("-previewWine") {
             presentPreviewWineSheet()
             return
