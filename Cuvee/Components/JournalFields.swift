@@ -14,7 +14,7 @@ struct JournalSection<Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(title)
+            Text(LocalizedStringKey(title))
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(Color.cuveeMuted)
             if let caption {
@@ -36,10 +36,11 @@ struct JournalField: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(title)
+            Text(LocalizedStringKey(title))
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(Color.cuveeMuted)
             TextField("", text: $text)
+                .accessibilityLabel(Text(LocalizedStringKey(title)))
                 .font(.body)
                 .textInputAutocapitalization(capitalization)
                 .autocorrectionDisabled()

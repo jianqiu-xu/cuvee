@@ -1,6 +1,7 @@
 import Foundation
 
-struct Bottle: Codable, Hashable, Identifiable {
+/// A detached value for SwiftUI. Edits stay local until BottleStore commits them.
+struct Bottle: Hashable, Identifiable {
     var id: UUID
     var createdAt: Date
     var savedAt: Date?
@@ -8,8 +9,16 @@ struct Bottle: Codable, Hashable, Identifiable {
     var impression: ImpressionBlock
     var memory: MemoryBlock
     var picture: PictureBlock
-    /// Visual overrides. Missing on older records, which keep the Bordeaux defaults.
-    var appearance: BottleAppearance? = nil
+    var tastedAt: Date? = nil
+    /// Preserved for future customization. Both poses use the original artwork.
+    var appearance: AppearanceSnapshot? = nil
+
+    var drinkingDate: Date { tastedAt ?? savedAt ?? createdAt }
+
+    var displayName: String {
+        [identity.wineName, identity.producer, identity.appellation, identity.region, identity.grape]
+            .map(\.trimmed).first { !$0.isEmpty } ?? drinkingDate.formatted(date: .abbreviated, time: .omitted)
+    }
 
     var producerAndVintage: String {
         [identity.producer, identity.vintage]
@@ -26,7 +35,8 @@ struct Bottle: Codable, Hashable, Identifiable {
     }
 }
 
-struct IdentityBlock: Codable, Hashable {
+struct IdentityBlock: Hashable {
+    var wineName: String = ""
     var producer: String = ""
     var vintage: String = ""
     var region: String = ""
@@ -40,7 +50,7 @@ struct IdentityBlock: Codable, Hashable {
     var lessonChosen: Bool = false
 }
 
-struct ImpressionBlock: Codable, Hashable {
+struct ImpressionBlock: Hashable {
     var color: String?
     var aromas: [String] = []
     var body: String?
@@ -67,16 +77,28 @@ struct ImpressionBlock: Codable, Hashable {
     }
 }
 
-struct MemoryBlock: Codable, Hashable {
+struct MemoryBlock: Hashable {
     var line: String = ""
     var tags: [String] = []
     var place: String?
     var occasion: String?
 }
 
-/// Original photo and flat image, stored as separate files.
-/// Screens read the flat image. The original stays in the app's private folder.
-struct PictureBlock: Codable, Hashable {
+struct PictureBlock: Hashable {
     var originalPhotoFilename: String?
-    var flatImageFilename: String?
+    var labelFilename: String?
+    var capsuleFilename: String?
+    var thumbnailFilename: String?
+}
+
+struct AppearanceSnapshot: Hashable {
+    var shape: BottleShape?
+    var glassHex: String?
+    var capsuleHex: String?
+    var bandHex: String?
+    var labelHex: String?
+    var labelTextHex: String?
+    var labelStyle: String?
+    var assetVersion: Int?
+    var isCustomized: Bool = false
 }

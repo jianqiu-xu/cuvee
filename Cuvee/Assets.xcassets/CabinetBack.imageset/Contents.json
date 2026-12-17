@@ -1,0 +1,4 @@
+{
+  "images" : [{ "filename" : "image.png", "idiom" : "universal" }],
+  "info" : { "author" : "Cuvee", "version" : 1 }
+}

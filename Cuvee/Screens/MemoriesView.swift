@@ -1,519 +1,230 @@
 import SwiftUI
-import UIKit
-
-struct DraftBottle: Identifiable {
-    let id: UUID
-}
 
 struct MemoriesView: View {
     @Environment(BottleStore.self) private var store
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.cuveeReduceAnimations) private var reduceAnimations
-
-    var photographRequest: Int = 0
-
-    private var motionsReduced: Bool {
-        reduceMotion || reduceAnimations
-    }
-    @FocusState private var searchFocused: Bool
-
-    @State private var draft: DraftBottle?
-    @State private var openBottleID: UUID?
-    @State private var didApplyPreview = false
+    @Environment(\.dynamicTypeSize) private var type
+    @FocusState private var searching: Bool
     @State private var query = ""
-    @State private var sort: CabinetSort = .oldest
-    @State private var searchPresented = false
-    @State private var showCamera = false
-    @State private var cameraBottleID: UUID?
-    @State private var cameraKept = false
-    @State private var photoError: String?
-
-    private var displayed: [Bottle] {
-        MemoryCabinet.displayed(
-            memories: store.memories,
-            query: query,
-            sort: sort
-        )
-    }
-
-    private var filterToken: String {
-        "\(query)|\(sort.rawValue)"
-    }
+    @State private var sort = CabinetSort.oldest
+    @State private var card: Bottle?
+    @State private var recording = false
+    @State private var savedID: UUID?
+    @State private var highlight: UUID?
+    @State private var previewed = false
 
     var body: some View {
-        NavigationStack {
-            ZStack {
-                CabinetWood.back.ignoresSafeArea()
-                VStack(spacing: 0) {
-                    if searchPresented {
-                        searchDrawer
+        let results = MemoryCabinet.displayed(memories: store.memories, query: query, sort: sort)
+        GeometryReader { geo in
+            let width = min(geo.size.width, 650)
+            VStack(spacing: 0) {
+                searchBar
+                ScrollViewReader { scroll in
+                    ScrollView {
+                        if results.isEmpty && !store.memories.isEmpty {
+                            VStack(spacing: 20) {
+                                Text("No matching memories")
+                                    .font(.cuveeSerif(.title2))
+                                Button("Show all memories") {
+                                    query = ""
+                                    searching = false
+                                }
+                                .buttonStyle(.borderedProminent)
+                            }
+                            .foregroundStyle(.white)
+                            .multilineTextAlignment(.center)
+                            .padding(.top, 70)
+                            .padding(.horizontal)
+                        } else {
+                            WineCabinetView(bottles: results, width: width, viewport: geo.size.height,
+                                            highlight: highlight) { id in
+                                searching = false
+                                card = store.bottle(id: id)
+                            }
+                            .padding(.bottom, 114)
+                            .animation(reduceMotion ? nil : .easeOut(duration: 0.23), value: results.map(\.id))
+                        }
                     }
-                    scrollingContent
-                        .ignoresSafeArea(edges: searchPresented ? .bottom : [.top, .bottom])
-                }
-                .animation(motionsReduced ? nil : .easeOut(duration: 0.2), value: searchPresented)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(CabinetWood.back.ignoresSafeArea())
-            .preferredColorScheme(.dark)
-            .toolbarBackground(.hidden, for: .navigationBar)
-            .toolbarColorScheme(.dark, for: .navigationBar)
-            .background(CabinetStatusBarChrome())
-            .accessibilityAction(named: "Search saved memories") {
-                revealSearch()
-            }
-            .overlay {
-                if let openBottleID {
-                    BottleFloatingCard(bottleID: openBottleID) {
-                        self.openBottleID = nil
+                    .scrollDismissesKeyboard(.interactively)
+                    .scrollDisabled(!type.isAccessibilitySize && results.count <= Int(max(0, geo.size.height - 167)
+                        / max(1, width * CabinetGeometry.height / CabinetGeometry.width)) * CabinetGeometry.columns)
+                    .scrollBounceBehavior(.basedOnSize)
+                    .onChange(of: query) { _, _ in scrollToStart(scroll, results) }
+                    .onChange(of: sort) { _, _ in scrollToStart(scroll, results) }
+                    .task(id: highlight) {
+                        guard let highlight, let index = results.firstIndex(where: { $0.id == highlight }) else { return }
+                        try? await Task.sleep(for: .milliseconds(120))
+                        guard !Task.isCancelled else { return }
+                        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.32)) {
+                            if type.isAccessibilitySize {
+                                scroll.scrollTo(highlight, anchor: .center)
+                            } else {
+                                scroll.scrollTo(index / CabinetGeometry.columns, anchor: .center)
+                            }
+                        }
+                        try? await Task.sleep(for: .milliseconds(1150))
+                        if !Task.isCancelled { withAnimation { self.highlight = nil } }
                     }
-                    .transition(motionsReduced ? .opacity : .opacity.combined(with: .move(edge: .bottom)))
+                    .ignoresSafeArea(.container, edges: .bottom)
                 }
             }
-            .animation(motionsReduced ? nil : .easeOut(duration: 0.2), value: openBottleID)
-        }
-        .cuveeChromeHidden(openBottleID != nil || showCamera || draft != nil)
-        .background(CabinetWood.back.ignoresSafeArea())
-        .sheet(item: $draft) { draft in
-            CreateBottleFlow(bottleID: draft.id)
-                .environment(store)
-                .presentationDragIndicator(.visible)
-        }
-        .onAppear {
-            applyPreviewIfRequested()
-            if photographRequest > 0 {
-                openCapture()
+            .frame(width: width)
+            .overlay(alignment: .bottomTrailing) {
+                if !searching { recordButton }
             }
+            .frame(maxWidth: .infinity)
         }
-        .onChange(of: photographRequest) { _, request in
-            guard request > 0 else { return }
-            openCapture()
+        .background(Color.cellar.ignoresSafeArea())
+        .preferredColorScheme(.dark)
+        .sheet(isPresented: $recording, onDismiss: showSavedMemory) {
+            RecordMemoryView { savedID = $0 }
         }
-        .fullScreenCover(isPresented: $showCamera, onDismiss: cameraDismissed) {
-            CabinetCameraScreen(isPresented: $showCamera, onImage: { image in
-                acceptCamera(image)
-                if cameraKept {
-                    showCamera = false
-                }
-            }, onUnreadable: {
-                photoError = "That photo could not be read."
-            })
-            .ignoresSafeArea()
+        .sheet(item: $card) { selected in
+            BottleDetailView(bottleID: selected.id)
+                .presentationDetents(detents(for: selected))
         }
-        .onChange(of: searchPresented) { _, presented in
-            if presented {
-                searchFocused = true
-            }
-        }
-        .onChange(of: searchFocused) { _, focused in
-            if !focused, query.trimmed.isEmpty {
-                searchPresented = false
-            }
-        }
-        .alert(
-            "Could not save",
-            isPresented: Binding(
-                get: { store.saveError != nil },
-                set: { if !$0 { store.saveError = nil } }
-            )
-        ) {
+        .alert("Cuvee", isPresented: Binding(
+            get: { store.saveError != nil && card == nil && !recording },
+            set: { if !$0 { store.saveError = nil } }
+        )) {
             Button("OK", role: .cancel) {}
-        } message: {
-            Text(store.saveError ?? "")
-        }
-        .alert(
-            photoError ?? "Could not use that photo",
-            isPresented: Binding(
-                get: { photoError != nil },
-                set: { if !$0 { photoError = nil } }
-            )
-        ) {
-            Button("OK", role: .cancel) {}
-        }
+        } message: { Text(store.saveError ?? "") }
+        .onAppear(perform: applyPreview)
     }
 
-    private var searchDrawer: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass")
-                    .foregroundStyle(Color.cuveeMuted)
-                    .accessibilityHidden(true)
-                TextField("Search saved memories", text: $query)
-                    .focused($searchFocused)
+    private func detents(for selected: Bottle) -> Set<PresentationDetent> {
+        let current = store.bottle(id: selected.id) ?? selected
+        guard !type.isAccessibilitySize, current.impression.chipWords.isEmpty,
+              current.memory.line.isEmpty, current.memory.tags.isEmpty else { return [.large] }
+        return [.height(current.identity.lessonSentence.isEmpty ? 406 : 480), .large]
+    }
+
+    private var searchBar: some View {
+        HStack(spacing: 12) {
+            HStack(spacing: 0) {
+                Menu {
+                    Picker("Sort memories", selection: $sort) {
+                        ForEach(CabinetSort.allCases) { s in
+                            Text(LocalizedStringKey(s.title)).tag(s)
+                        }
+                    }
+                } label: {
+                    Image(systemName: "arrow.up.arrow.down")
+                        .font(.system(size: 16, weight: .medium))
+                        .frame(width: 44, height: 46)
+                }
+                .accessibilityLabel("Sort memories")
+                .accessibilityValue(Text(LocalizedStringKey(sort.title)))
+                Rectangle().fill(.white.opacity(0.28)).frame(width: 1, height: 17).padding(.trailing, 11)
+                TextField("", text: $query, prompt: Text("Search memories").foregroundColor(.white.opacity(0.85)))
+                    .focused($searching)
+                    .accessibilityLabel("Search memories")
+                    .font(.body)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
-                    .font(.body)
-                    .accessibilityLabel("Search saved memories")
+                    .submitLabel(.search)
+                    .onSubmit { searching = false }
+                    .tint(.white)
                 if !query.isEmpty {
-                    Button {
-                        query = ""
-                    } label: {
-                        Image(systemName: "xmark")
-                            .font(.body.weight(.semibold))
-                            .foregroundStyle(Color.cuveeInk)
-                            .frame(width: 32, height: 32)
-                            .liquidGlassCircle()
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Clear search")
+                    Button { query = "" } label: {
+                        Image(systemName: "xmark.circle.fill").frame(width: 36, height: 44)
+                    }.accessibilityLabel("Clear search")
                 }
-            }
-            .padding(.leading, 12)
-            .padding(.trailing, query.isEmpty ? 12 : 4)
-            .frame(minHeight: 44)
-            .liquidGlassSurface(cornerRadius: 22)
-
-            sortMenu
-        }
-        .padding(.horizontal, 16)
-        .padding(.top, 4)
-        .padding(.bottom, 8)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .preferredColorScheme(.light)
-    }
-
-    private var sortMenu: some View {
-        Menu {
-            Picker("Sort memories", selection: $sort) {
-                ForEach(CabinetSort.allCases) { item in
-                    Text(item.title).tag(item)
+                Button { searching.toggle() } label: {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 18, weight: .semibold))
+                        .frame(width: 46, height: 46)
                 }
-            }
-        } label: {
-            Label(sort.title, systemImage: "arrow.up.arrow.down")
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(Color.cuveeInk)
-                .labelStyle(.titleAndIcon)
-                .padding(.horizontal, 12)
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                .liquidGlassSurface()
-        }
-        .accessibilityLabel("Sort memories")
-        .accessibilityValue(sort.title)
-    }
-
-    private var scrollingContent: some View {
-        GeometryReader { proxy in
-            let clearance = proxy.safeAreaInsets.bottom + TabBarMetrics.clearance(accessibility: dynamicTypeSize.isAccessibilitySize)
-            let height = max(0, proxy.size.height - clearance)
-            let isList = dynamicTypeSize.isAccessibilitySize && !displayed.isEmpty
-            let canScroll = isList || WineCabinetView.needsScrolling(bottleCount: displayed.count, viewportHeight: height)
-            ScrollViewReader { scrollProxy in
-                ScrollView {
-                    page(height: height)
-                        .padding(.bottom, clearance)
-                        .background {
-                            CabinetScrollBoundary(onPull: revealSearch)
-                                .allowsHitTesting(false)
-                        }
-                        .background(alignment: .bottom) {
-                            Color.clear.frame(height: 1).id("cabinet-end")
-                        }
-                        .id("cabinet-top")
-                }
-                .scrollDisabled(!canScroll)
-                .scrollBounceBehavior(.basedOnSize)
-                .scrollDismissesKeyboard(.interactively)
-                .onChange(of: filterToken) { _, _ in
-                    scrollProxy.scrollTo("cabinet-top", anchor: .top)
-                }
-                .onAppear {
-                    guard ProcessInfo.processInfo.arguments.contains("-previewScrollEnd") else { return }
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-                        scrollProxy.scrollTo("cabinet-end", anchor: .bottom)
-                    }
-                }
-            }
-        }
-    }
-
-    private func revealSearch() {
-        searchPresented = true
-    }
-
-    @ViewBuilder
-    private func page(height: CGFloat) -> some View {
-        if store.memories.isEmpty {
-            emptyJournal(height: height)
-        } else if displayed.isEmpty {
-            noMatches
-                .frame(minHeight: height)
-        } else if dynamicTypeSize.isAccessibilitySize {
-            memoryList
-                .frame(maxWidth: .infinity, minHeight: height, alignment: .top)
-        } else {
-            WineCabinetView(
-                bottles: displayed,
-                viewportHeight: height,
-                onSelect: { openBottleID = $0 }
-            )
-        }
-    }
-
-    private func emptyJournal(height: CGFloat) -> some View {
-        ZStack(alignment: .bottom) {
-            WineCabinetView(bottles: [], viewportHeight: height)
-            VStack(spacing: 16) {
-                Text("Photograph a bottle to keep a memory of it.")
-                    .font(.body)
-                    .foregroundStyle(Color.cuveeMuted)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .frame(maxWidth: 320)
-            .padding(20)
-            .background(Color.cuveePaper.opacity(0.94), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .padding(.horizontal, 24)
-            .padding(.bottom, 20)
-        }
-        .frame(height: height)
-    }
-
-    private var noMatches: some View {
-        VStack(spacing: 16) {
-            Spacer(minLength: 24)
-            Text("No saved memories match.")
-                .font(.cuveeSerif(.title3))
-                .foregroundStyle(Color.cuveeInk)
-                .multilineTextAlignment(.center)
-            Text("Try another search, or show the whole cabinet.")
-                .font(.body)
-                .foregroundStyle(Color.cuveeMuted)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: 320)
-            Button(action: resetFilters) {
-                Text("Show all memories")
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(Color.cuveeInk)
-                    .frame(minHeight: 44)
-                    .frame(maxWidth: 280)
-                    .liquidGlassSurface()
+                .accessibilityLabel("Search")
             }
             .buttonStyle(.plain)
-            Spacer(minLength: 24)
-        }
-        .padding(32)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-
-    private var memoryList: some View {
-        LazyVStack(spacing: 0) {
-            ForEach(displayed) { bottle in
-                Button {
-                    openBottleID = bottle.id
-                } label: {
-                    MemoryListRow(bottle: bottle)
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(bottle.cabinetAccessibilityLabel)
-                        .accessibilityHint("Shows the bottle card")
-                }
-                .buttonStyle(CabinetPressButtonStyle())
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            .frame(minHeight: 48)
+            .floatingGlass(Capsule())
+            Button {} label: {
+                Image(systemName: "person")
+                    .font(.system(size: 19, weight: .medium))
+                    .frame(width: 48, height: 48)
+                    .floatingGlass(Circle())
             }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Profile")
+            .disabled(true)
         }
-        .frame(maxWidth: 720)
-        .frame(maxWidth: .infinity)
-        .padding(.bottom, 24)
+        .foregroundStyle(.white)
+        .padding(.horizontal, 16)
+        .padding(.top, 5)
+        .padding(.bottom, 15)
     }
 
-    private func applyPreviewIfRequested() {
-        guard !didApplyPreview else { return }
-        didApplyPreview = true
-        #if DEBUG
-        let arguments = ProcessInfo.processInfo.arguments
-        if arguments.contains("-previewRetainCabinet") {
-            query = "Quiet"
-            sort = .newest
-            searchPresented = true
-        }
-        if arguments.contains("-previewWine") {
-            presentPreviewWineSheet()
-            return
-        }
-        if arguments.contains("-previewCamera") {
-            openCapture()
-        }
-        guard arguments.contains("-previewCard"),
-              openBottleID == nil,
-              let first = store.memories.first else { return }
-        openBottleID = first.id
-        #endif
-    }
-
-    private func resetFilters() {
-        query = ""
-        sort = .oldest
-    }
-
-    #if DEBUG
-    /// Opens the wine sheet on a fresh photo so the lookup can be screenshotted.
-    private func presentPreviewWineSheet() {
-        let bottle = store.createDraft()
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 1
-        let image = UIGraphicsImageRenderer(size: CGSize(width: 32, height: 48), format: format).image { context in
-            UIColor(red: 0.35, green: 0.12, blue: 0.16, alpha: 1).setFill()
-            context.fill(CGRect(x: 0, y: 0, width: 32, height: 48))
-        }
-        if let jpeg = ImageEncoding.jpeg(image) {
-            try? store.storeOriginalPhoto(bottle.id, jpeg: jpeg)
-        }
-        draft = DraftBottle(id: bottle.id)
-    }
-    #endif
-
-    /// Opens the camera directly. The album control lives on that screen.
-    private func openCapture() {
-        guard draft == nil, !showCamera else { return }
-        let bottle = store.createDraft()
-        cameraBottleID = bottle.id
-        cameraKept = false
-        showCamera = true
-    }
-
-    private func acceptCamera(_ image: UIImage) {
-        guard let id = cameraBottleID else { return }
-        if savePhoto(image, bottleID: id) {
-            cameraKept = true
-        }
-    }
-
-    private func cameraDismissed() {
-        if cameraKept, let id = cameraBottleID {
-            draft = DraftBottle(id: id)
-        } else if let id = cameraBottleID {
-            store.discardIfUnsaved(id)
-        }
-        cameraBottleID = nil
-        cameraKept = false
-    }
-
-    private func savePhoto(_ image: UIImage, bottleID: UUID) -> Bool {
-        guard let jpeg = ImageEncoding.jpeg(image) else {
-            photoError = "That photo could not be read."
-            return false
-        }
-        do {
-            try store.storeOriginalPhoto(bottleID, jpeg: jpeg)
-            return true
-        } catch {
-            photoError = "The photo could not be saved on this phone."
-            return false
-        }
-    }
-}
-
-private struct PullOffsetKey: PreferenceKey {
-    static var defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-        value = nextValue()
-    }
-}
-
-private struct MemoryListRow: View {
-    let bottle: Bottle
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 16) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(bottle.cabinetProducer)
-                    .font(.cuveeSerif(.title3))
+    private var recordButton: some View {
+        let empty = store.memories.isEmpty
+        return HStack(spacing: 12) {
+            if empty {
+                Button { recording = true } label: {
+                    HStack(spacing: 10) {
+                        Text("Keep your first memory")
+                            .font(.subheadline.weight(.medium))
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Image(systemName: "arrow.right").font(.body)
+                    }
+                    .padding(.horizontal, 17)
+                    .padding(.vertical, 13)
                     .foregroundStyle(Color.cuveeInk)
-                    .fixedSize(horizontal: false, vertical: true)
-                let vintage = bottle.identity.vintage.trimmed
-                if !vintage.isEmpty {
-                    Text(vintage)
-                        .font(.body)
-                        .foregroundStyle(Color.cuveeMuted)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            if let score = bottle.cabinetScore {
-                VStack(alignment: .trailing, spacing: 0) {
-                    Text("\(score)")
-                        .font(.cuveeSerif(.title2))
-                        .foregroundStyle(Color.cuveeInk)
-                    Text("out of 10")
-                        .font(.body)
-                        .foregroundStyle(Color.cuveeMuted)
+                    .background(Color.cuveePaper, in: RoundedRectangle(cornerRadius: 20))
                 }
                 .accessibilityHidden(true)
             }
+            Button { recording = true } label: {
+                VStack(spacing: 4) {
+                    CorkscrewGlyph()
+                        .stroke(.white, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                        .frame(width: 28, height: 28)
+                    Text("Record")
+                        .font(.caption.weight(.semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                }
+                .foregroundStyle(.white)
+                .frame(width: type.isAccessibilitySize ? 100 : 80, height: type.isAccessibilitySize ? 100 : 80)
+                .contentShape(Circle())
+                .floatingGlass(Circle(), tint: .cuveeWine, interactive: true)
+            }
+            .accessibilityIdentifier("recordMemory")
+            .accessibilityHint("Photograph a bottle, choose a photo or write a memory")
         }
+        .buttonStyle(.plain)
+        .shadow(color: .black.opacity(0.25), radius: 12, y: 5)
         .padding(.horizontal, 20)
-        .padding(.vertical, 14)
-        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-        .contentShape(Rectangle())
-        .overlay(alignment: .bottom) {
-            Rectangle()
-                .fill(Color.cuveeInk.opacity(0.08))
-                .frame(height: 1)
-        }
-    }
-}
-
-#Preview("Empty") {
-    CabinetPreviewHost(bottles: [])
-}
-
-#Preview("One bottle") {
-    CabinetPreviewHost(bottles: CabinetPreviewData.samples(1))
-}
-
-#Preview("Full shelf") {
-    CabinetPreviewHost(bottles: CabinetPreviewData.samples(4))
-}
-
-#Preview("Five bottles") {
-    CabinetPreviewHost(bottles: CabinetPreviewData.samples(5))
-}
-
-#Preview("Eight bottles") {
-    CabinetPreviewHost(bottles: CabinetPreviewData.samples(8))
-}
-
-#Preview("Nine bottles") {
-    CabinetPreviewHost(bottles: CabinetPreviewData.samples(9))
-}
-
-#Preview("Forty-two bottles") {
-    CabinetPreviewHost(bottles: CabinetPreviewData.samples(42))
-}
-
-#Preview("Stored flat image") {
-    CabinetPreviewHost(bottles: CabinetPreviewData.samples(4), images: true)
-}
-
-#Preview("Missing names") {
-    CabinetPreviewHost(bottles: [
-        CabinetPreviewData.bottle(producer: "", vintage: "", score: nil, minutesAgo: 1, index: 1),
-        CabinetPreviewData.bottle(producer: "   ", vintage: "2018", score: 0, minutesAgo: 2, index: 2),
-        CabinetPreviewData.bottle(producer: "Quiet Farm", vintage: "", score: 7, minutesAgo: 3, index: 3)
-    ])
-}
-
-#Preview("Accessibility text") {
-    CabinetPreviewHost(bottles: CabinetPreviewData.samples(5))
-        .environment(\.dynamicTypeSize, .accessibility2)
-}
-
-private struct CabinetPreviewHost: View {
-    @State private var store: BottleStore
-
-    init(bottles: [Bottle], images: Bool = false) {
-        _store = State(
-            initialValue: BottleStore(
-                previewBottles: bottles,
-                copyPlaceholderFlatImage: images
-            )
-        )
+        .padding(.bottom, 14)
     }
 
-    var body: some View {
-        MemoriesView()
-            .environment(store)
-            .environment(\.bottleIdentifier, SampleBottleIdentifier())
-            .preferredColorScheme(.light)
+    private func scrollToStart(_ scroll: ScrollViewProxy, _ results: [Bottle]) {
+        if type.isAccessibilitySize, let first = results.first {
+            scroll.scrollTo(first.id, anchor: .top)
+        } else { scroll.scrollTo(0, anchor: .top) }
+    }
+
+    private func showSavedMemory() {
+        guard let id = savedID else { return }
+        if !query.trimmed.isEmpty, !MemoryCabinet.displayed(
+            memories: store.memories, query: query, sort: sort
+        ).contains(where: { $0.id == id }) { query = "" }
+        highlight = id
+        savedID = nil
+    }
+
+    private func applyPreview() {
+        #if DEBUG
+        let arguments = ProcessInfo.processInfo.arguments
+        guard !previewed, arguments.contains("-previewCabinet") else { return }
+        previewed = true
+        if arguments.contains("-previewRecord") || arguments.contains("-previewWine") {
+            recording = true
+        } else if arguments.contains("-previewCard") {
+            card = store.memories.first
+        } else if arguments.contains("-previewSearch") { query = "Quiet" }
+        #endif
     }
 }

@@ -55,14 +55,23 @@ enum MemoryCabinet {
         let tokens = query.trimmed.split { $0.isWhitespace }.map(String.init)
         if tokens.isEmpty { return true }
         let fields = [
+            bottle.identity.wineName,
             bottle.identity.producer,
             bottle.identity.vintage,
             bottle.identity.region,
             bottle.identity.appellation,
-            bottle.identity.grape
-        ]
+            bottle.identity.grape,
+            bottle.memory.line,
+            bottle.memory.place ?? "",
+            bottle.memory.occasion ?? "",
+            bottle.drinkingDate.formatted(date: .abbreviated, time: .omitted)
+        ] + bottle.memory.tags + bottle.impression.chipWords
+        let localized = (bottle.memory.tags + bottle.impression.chipWords
+            + [bottle.memory.place, bottle.memory.occasion].compactMap { $0 })
+            .map { NSLocalizedString($0, comment: "Tasting word") }
+        let candidates = fields + localized
         return tokens.allSatisfy { token in
-            fields.contains { $0.localizedStandardContains(token) }
+            candidates.contains { $0.localizedStandardContains(token) }
         }
     }
 
@@ -106,19 +115,14 @@ extension Bottle {
         return score
     }
 
-    var cabinetProducer: String {
-        let producer = identity.producer.trimmed
-        return producer.isEmpty ? "Untitled bottle" : producer
-    }
-
     var cabinetAccessibilityLabel: String {
-        var parts = [cabinetProducer]
+        var parts = [displayName]
         let vintage = identity.vintage.trimmed
         if !vintage.isEmpty {
             parts.append(vintage)
         }
         if let cabinetScore {
-            parts.append("Score \(cabinetScore)")
+            parts.append(String(localized: "Score \(cabinetScore)"))
         }
         return parts.joined(separator: ", ")
     }
@@ -166,11 +170,10 @@ enum CabinetPreviewData {
             ("Casa Luma", "2021", "Rioja", "", "Tempranillo", 4),
             ("North Slope", "2017", "Napa", "Oakville", "Cabernet Sauvignon", nil)
         ]
-        let capsules = ["973D3D", "A33B38", "5C3A55", "8C6A3E"]
         return (0..<count).map { offset in
             let seed = seeds[offset % seeds.count]
             // Offset 0 is the oldest, so the resting cabinet fills from the first seed.
-            var record = bottle(
+            return bottle(
                 producer: seed.0,
                 vintage: seed.1,
                 region: seed.2,
@@ -180,11 +183,6 @@ enum CabinetPreviewData {
                 minutesAgo: count - offset + 1,
                 index: offset + 1
             )
-            record.appearance = BottleAppearance(
-                glassHex: offset % seeds.count == 5 ? "3E5340" : nil,
-                capsuleHex: capsules[offset % capsules.count]
-            )
-            return record
         }
     }
 }

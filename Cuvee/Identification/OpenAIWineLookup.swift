@@ -1,57 +1,22 @@
 import Foundation
 import UIKit
 
-/// Why a photo did not become wine fields. The sheet shows this and leaves the fields empty.
+/// Reasons the optional online label lookup failed.
 enum WineLookupFailure: Error, Equatable {
     case missingKey
     case rejectedKey
     case unreadablePhoto
     case couldNotRead
-
-    var message: String {
-        switch self {
-        case .missingKey:
-            return "No lookup key is set. Cuvee reads CUVEE_OPENAI_API_KEY, or a gitignored OpenAI.local file. These fields were left empty."
-        case .rejectedKey:
-            return "The lookup key was rejected. These fields were left empty."
-        case .unreadablePhoto:
-            return "That photo could not be read. These fields were left empty."
-        case .couldNotRead:
-            return "Cuvee could not read the producer, vintage, and region from this photo. These fields were left empty."
-        }
-    }
 }
 
-/// `CUVEE_OPENAI_API_KEY` in the process environment, or one line in a gitignored `OpenAI.local` file in the app bundle.
+/// The default provider reads only the running process. The lookup accepts
+/// a separate credential closure for tests or a future user setting.
 enum OpenAICredential {
     static let environmentVariable = "CUVEE_OPENAI_API_KEY"
 
-    static func value() -> String? {
-        if let environment = ProcessInfo.processInfo.environment[environmentVariable]?.trimmed, !environment.isEmpty {
-            return environment
-        }
-        return bundledFile()
-    }
-
-    private static func bundledFile() -> String? {
-        guard let url = Bundle.main.url(forResource: "OpenAI", withExtension: "local"),
-              let text = try? String(contentsOf: url, encoding: .utf8) else { return nil }
-        for line in text.split(whereSeparator: \.isNewline) {
-            var trimmed = String(line).trimmed
-            if trimmed.isEmpty || trimmed.hasPrefix("#") { continue }
-            if trimmed.hasPrefix("export ") {
-                trimmed = String(trimmed.dropFirst("export ".count)).trimmed
-            }
-            let prefix = "\(environmentVariable)="
-            if trimmed.hasPrefix(prefix) {
-                trimmed = String(trimmed.dropFirst(prefix.count)).trimmed
-                if trimmed.hasPrefix("\""), trimmed.hasSuffix("\""), trimmed.count >= 2 {
-                    trimmed = String(trimmed.dropFirst().dropLast())
-                }
-            }
-            if !trimmed.isEmpty { return trimmed }
-        }
-        return nil
+    static func value(in environment: [String: String] = ProcessInfo.processInfo.environment) -> String? {
+        guard let key = environment[environmentVariable]?.trimmed, !key.isEmpty else { return nil }
+        return key
     }
 }
 
@@ -72,7 +37,7 @@ struct OpenAIWineLookup: BottleIdentifying {
     var session: URLSession
 
     init(
-        credential: @escaping @Sendable () -> String? = OpenAICredential.value,
+        credential: @escaping @Sendable () -> String? = { OpenAICredential.value() },
         session: URLSession = .shared
     ) {
         self.credential = credential

@@ -1,21 +1,29 @@
 # Cuvee
 
-A memory of a bottle, then a card you can share.
+Cuvee is a local wine journal for iOS 17 and later. Open Cuvee.xcodeproj, select Cuvee, and run on an iPhone simulator or a signed device. The app follows the system language for English and Simplified Chinese.
 
-Open `Cuvee.xcodeproj` in Xcode 16 or later. Select the Cuvee scheme and an iPhone simulator, then run. To run on a device, choose your team under Signing.
+## Record and recall
 
-This project was put together on a machine without Xcode. It has not been compiled here, and a simulator was not run.
+Use the circular corkscrew button to start a memory. Photograph a bottle, select an image, or type directly. A photo, a wine detail, a personal score or a memory is enough. Tap the selected score again to clear it. Notes are limited to 140 user-perceived characters. Existing longer notes remain intact until edited. Detailed tasting fields become available when editing a saved memory.
 
-## Version one
+Save commits the wine, date, score, notes and any replacement photo together. Cancelling leaves the last saved version alone. Tap a bottle to revisit the note, zoom its photo, edit or delete it. Wine details and the optional region and grape reference are separate from the user's observations. The profile icon is reserved and disabled. Sharing is not exposed in this version.
 
-- **Memories.** An illustrated cabinet. Four saved memories sit on each shelf. Search, sort, and a rated-only filter sit above it.
-- **Capture.** Camera or album of the whole bottle. The photo stays in the app's private storage. Screens show a stored flat image.
-- **First impression.** One scroll: color, aroma, body, sweetness, finish, a score, a memory line, tags, place, and occasion. The same sheet edits a card later.
-- **The wine.** Confirm producer, vintage, region, appellation, and grape. After a camera or album photo, Cuvee asks OpenAI to read the label and fills those fields. The call goes through `BottleIdentifying`, so another recognizer can replace `OpenAIWineLookup` without changing the camera, the wine sheet, or the cabinet. The key is the `CUVEE_OPENAI_API_KEY` environment variable, or one line in a gitignored `OpenAI.local` file. Neither is committed. With no key, the wine sheet says the lookup failed and leaves the fields empty. One sentence, chosen from the region and grape, is stored when you leave this screen.
-- **Save and share.** The card is the flat bottle, the score, and the memory line. Tags stand in for the line when the line is empty.
+Search matches wine details, dates, notes, tags, places and sensory terms. The leading menu sorts the cabinet. A new record scrolls into view even in a full cabinet. If the active filter would hide it, the filter clears.
 
-A bottle is four blocks: identity, impression, memory, and picture. Saving one does not rewrite the others. Empty fields stay empty. When a lookup key is present, the photo is sent to OpenAI to read the label. The bottle record stays on this phone.
+## Label recognition
 
-The flat bottle is one placeholder, `Cuvee/Assets.xcassets/FlatBottle.imageset/FlatBottle.png`. It is copied into the bottle's storage once. It is not drawn again per bottle. The cabinet lays that stored drawing in the rack, neck toward the back. If the file is missing or unusable, the shelf shows a plain drawn bottle instead. Producer, vintage, and score stay outside the drawing.
+The default path runs Vision text recognition on the device. The user can select a line as a candidate name and apply a detected vintage or grape to empty fields. Suggestions can be ignored, edited or retried. A reading does not verify a wine's identity. No account, developer key, remote quota or photo upload is required.
 
-Cabinet previews still use the sample identity Domaine Sample, 2019, Burgundy, Volnay, Pinot Noir. A photo from the camera or album does not.
+An optional Debug-only action is available to developers with CUVEE_OPENAI_API_KEY in a private, unshared Xcode scheme. It requires explicit confirmation before sending a resized JPEG to OpenAI. The shared scheme must stay empty. App users do not need to configure credentials. The release UI has no online lookup or shared personal key.
+
+## SwiftData
+
+Application Support/Cuvee/SwiftData/Cuvee.store holds CuveeSchemaV1. Wine stores the wine's identity. WineEntry stores each tasting, its actual date and its memory. BottleAppearance preserves visual metadata for future use. WinePhoto holds references to JPEGs under SwiftData/Photos. The old JSON and Photos directory are untouched. Cloud sync is off. A complete local backup requires the whole SwiftData folder while the app is closed.
+
+RecordMemoryView works on a detached MemoryDraft. Only Save writes to the store. Replacements use a fresh file. Failed writes discard the unsaved ModelContext and reclaim the new file. Successful writes remove obsolete photos after checking remaining references. A failed database open disables writes. Existing drafts from earlier builds are cleaned up after a successful open.
+
+## Art and previews
+
+See [the source artwork, reference sheets and replacement instructions](Design/Assets/README.md). One bottle design is used for both poses. Bottle files retain their original canvas, format and pixels.
+
+Run Product → Test in the Cuvee scheme. Tests use local fixtures with no API key. To preview with isolated data in Debug, use -previewCabinet -cabinetCount 9. Use 0 for the empty state. Add -previewRecord, -previewSearch or -previewCard. Combine -previewCard with -previewStory for a longer memory, -previewEdit for the editor, or -previewPhoto for a synthetic label photo. Never enable these switches for normal use.

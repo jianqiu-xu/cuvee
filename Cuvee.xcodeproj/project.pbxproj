@@ -3,23 +3,38 @@
 	archiveVersion = 1;
 	classes = {
 	};
-	objectVersion = 77;
+	objectVersion = 70;
 	objects = {
+
+/* Begin PBXContainerItemProxy section */
+		C0FFEE00000000000000001A /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = C0FFEE000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = C0FFEE000000000000000006;
+			remoteInfo = Cuvee;
+		};
+/* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
 		C0FFEE000000000000000004 /* Cuvee.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Cuvee.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		C0FFEE000000000000000011 /* CuveeTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = CuveeTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		C0FFEE000000000000000005 /* Cuvee */ = {
-			isa = PBXFileSystemSynchronizedRootGroup;
-			path = Cuvee;
-			sourceTree = "<group>";
-		};
+		C0FFEE000000000000000005 /* Cuvee */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = Cuvee; sourceTree = "<group>"; };
+		C0FFEE000000000000000012 /* CuveeTests */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = CuveeTests; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		C0FFEE000000000000000008 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C0FFEE000000000000000015 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -33,6 +48,7 @@
 			isa = PBXGroup;
 			children = (
 				C0FFEE000000000000000005 /* Cuvee */,
+				C0FFEE000000000000000012 /* CuveeTests */,
 				C0FFEE000000000000000003 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -41,6 +57,7 @@
 			isa = PBXGroup;
 			children = (
 				C0FFEE000000000000000004 /* Cuvee.app */,
+				C0FFEE000000000000000011 /* CuveeTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -68,6 +85,27 @@
 			productReference = C0FFEE000000000000000004 /* Cuvee.app */;
 			productType = "com.apple.product-type.application";
 		};
+		C0FFEE000000000000000013 /* CuveeTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C0FFEE000000000000000017 /* Build configuration list for PBXNativeTarget "CuveeTests" */;
+			buildPhases = (
+				C0FFEE000000000000000014 /* Sources */,
+				C0FFEE000000000000000015 /* Frameworks */,
+				C0FFEE000000000000000016 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				C0FFEE00000000000000001B /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				C0FFEE000000000000000012 /* CuveeTests */,
+			);
+			name = CuveeTests;
+			productName = CuveeTests;
+			productReference = C0FFEE000000000000000011 /* CuveeTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -80,6 +118,10 @@
 					C0FFEE000000000000000006 = {
 						CreatedOnToolsVersion = 16.0;
 					};
+					C0FFEE000000000000000013 = {
+						CreatedOnToolsVersion = 16.0;
+						TestTargetID = C0FFEE000000000000000006;
+					};
 				};
 			};
 			buildConfigurationList = C0FFEE00000000000000000A /* Build configuration list for PBXProject "Cuvee" */;
@@ -89,21 +131,29 @@
 			knownRegions = (
 				en,
 				Base,
+				"zh-Hans",
 			);
 			mainGroup = C0FFEE000000000000000002;
 			minimizedProjectReferenceProxies = 1;
-			preferredProjectObjectVersion = 77;
 			productRefGroup = C0FFEE000000000000000003 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
 				C0FFEE000000000000000006 /* Cuvee */,
+				C0FFEE000000000000000013 /* CuveeTests */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
 		C0FFEE000000000000000009 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C0FFEE000000000000000016 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -120,7 +170,22 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		C0FFEE000000000000000014 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		C0FFEE00000000000000001B /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = C0FFEE000000000000000006 /* Cuvee */;
+			targetProxy = C0FFEE00000000000000001A /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		C0FFEE00000000000000000C /* Debug */ = {
@@ -241,6 +306,11 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
+				EXCLUDED_SOURCE_FILE_NAMES = (
+					"$(inherited)",
+					OpenAI.local,
+					"*.local.xcconfig",
+				);
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Cuvee;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.lifestyle";
@@ -275,6 +345,11 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
+				EXCLUDED_SOURCE_FILE_NAMES = (
+					"$(inherited)",
+					OpenAI.local,
+					"*.local.xcconfig",
+				);
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Cuvee;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.lifestyle";
@@ -301,6 +376,34 @@
 			};
 			name = Release;
 		};
+		C0FFEE000000000000000018 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.jianqiuxu.cuvee.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Cuvee.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Cuvee";
+			};
+			name = Debug;
+		};
+		C0FFEE000000000000000019 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.jianqiuxu.cuvee.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Cuvee.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Cuvee";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -318,6 +421,15 @@
 			buildConfigurations = (
 				C0FFEE00000000000000000E /* Debug */,
 				C0FFEE00000000000000000F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		C0FFEE000000000000000017 /* Build configuration list for PBXNativeTarget "CuveeTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C0FFEE000000000000000018 /* Debug */,
+				C0FFEE000000000000000019 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
