@@ -1,11 +1,11 @@
 import SwiftUI
 
 struct WineCabinetView: View {
+    private var typography = WineTypography()
     @Environment(\.dynamicTypeSize) private var type
     let bottles: [Bottle]
     let width: CGFloat
     let viewport: CGFloat
-    var highlight: UUID?
     let onSelect: (UUID) -> Void
 
     var body: some View {
@@ -17,15 +17,15 @@ struct WineCabinetView: View {
                     } label: {
                         PaperRow {
                             VStack(alignment: .leading) {
-                                Text(bottle.displayName).font(.cuveeSerif(.headline)).foregroundStyle(Color.cuveeInk)
+                                Text(bottle.displayName).font(typography.title(bottle.displayName, compact: true)).foregroundStyle(Color.cuveeInk)
                                 if !bottle.identity.vintage.isEmpty {
-                                    Text(bottle.identity.vintage).font(.body).foregroundStyle(Color.cuveeMuted)
+                                    Text(bottle.identity.vintage).font(typography.vintage).foregroundStyle(Color.cuveeMuted)
                                 }
                                 if let score = bottle.cabinetScore {
-                                    Text("Score \(score)").font(.body.bold()).foregroundStyle(Color.cuveeWine)
+                                    Text("Score \(score)").font(typography.score).foregroundStyle(Color.cuveeWine)
                                 }
                                 if !bottle.memory.line.isEmpty {
-                                    Text(bottle.memory.line).font(.body).foregroundStyle(Color.cuveeInk).lineLimit(2)
+                                    Text(bottle.memory.line).font(.memoryText(for: bottle.memory.line)).foregroundStyle(Color.cuveeInk).lineLimit(2)
                                 }
                             }
                         }
@@ -43,7 +43,7 @@ struct WineCabinetView: View {
                 ForEach(0..<count, id: \.self) { i in
                     let empty = MemoryShelf(index: i, slots: Array(repeating: nil, count: CabinetGeometry.columns))
                     WineShelfRow(shelf: i < shelves.count ? shelves[i] : empty,
-                                 highlight: highlight, onSelect: onSelect)
+                                 onSelect: onSelect)
                         .frame(width: width, height: height)
                         .id(i)
                 }

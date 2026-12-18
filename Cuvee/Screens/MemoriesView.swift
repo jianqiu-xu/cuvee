@@ -6,11 +6,11 @@ struct MemoriesView: View {
     @Environment(\.dynamicTypeSize) private var type
     @FocusState private var searching: Bool
     @State private var query = ""
-    @State private var sort = CabinetSort.oldest
+    @State private var sort = CabinetSort.newest
     @State private var card: Bottle?
     @State private var recording = false
     @State private var savedID: UUID?
-    @State private var highlight: UUID?
+    @State private var scrollTarget: UUID?
     @State private var previewed = false
 
     var body: some View {
@@ -36,8 +36,7 @@ struct MemoriesView: View {
                             .padding(.top, 70)
                             .padding(.horizontal)
                         } else {
-                            WineCabinetView(bottles: results, width: width, viewport: geo.size.height,
-                                            highlight: highlight) { id in
+                            WineCabinetView(bottles: results, width: width, viewport: geo.size.height) { id in
                                 searching = false
                                 card = store.bottle(id: id)
                             }
@@ -45,25 +44,29 @@ struct MemoriesView: View {
                             .animation(reduceMotion ? nil : .easeOut(duration: 0.23), value: results.map(\.id))
                         }
                     }
+                    .contentShape(Rectangle())
+                    .simultaneousGesture(TapGesture().onEnded { searching = false })
                     .scrollDismissesKeyboard(.interactively)
                     .scrollDisabled(!type.isAccessibilitySize && results.count <= Int(max(0, geo.size.height - 167)
                         / max(1, width * CabinetGeometry.height / CabinetGeometry.width)) * CabinetGeometry.columns)
                     .scrollBounceBehavior(.basedOnSize)
                     .onChange(of: query) { _, _ in scrollToStart(scroll, results) }
-                    .onChange(of: sort) { _, _ in scrollToStart(scroll, results) }
-                    .task(id: highlight) {
-                        guard let highlight, let index = results.firstIndex(where: { $0.id == highlight }) else { return }
+                    .onChange(of: sort) { _, _ in
+                        searching = false
+                        scrollToStart(scroll, results)
+                    }
+                    .task(id: scrollTarget) {
+                        guard let scrollTarget, let index = results.firstIndex(where: { $0.id == scrollTarget }) else { return }
                         try? await Task.sleep(for: .milliseconds(120))
                         guard !Task.isCancelled else { return }
                         withAnimation(reduceMotion ? nil : .easeOut(duration: 0.32)) {
                             if type.isAccessibilitySize {
-                                scroll.scrollTo(highlight, anchor: .center)
+                                scroll.scrollTo(scrollTarget, anchor: .center)
                             } else {
                                 scroll.scrollTo(index / CabinetGeometry.columns, anchor: .center)
                             }
                         }
-                        try? await Task.sleep(for: .milliseconds(1150))
-                        if !Task.isCancelled { withAnimation { self.highlight = nil } }
+                        self.scrollTarget = nil
                     }
                     .ignoresSafeArea(.container, edges: .bottom)
                 }
@@ -74,14 +77,17 @@ struct MemoriesView: View {
             }
             .frame(maxWidth: .infinity)
         }
-        .background(Color.cellar.ignoresSafeArea())
+        .background {
+            Color.cellar.ignoresSafeArea()
+                .onTapGesture { searching = false }
+        }
         .preferredColorScheme(.dark)
         .sheet(isPresented: $recording, onDismiss: showSavedMemory) {
             RecordMemoryView { savedID = $0 }
         }
         .sheet(item: $card) { selected in
             BottleDetailView(bottleID: selected.id)
-                .presentationDetents(detents(for: selected))
+                .presentationDetents(type.isAccessibilitySize ? [.large] : [.fraction(0.85), .large])
         }
         .alert("Cuvee", isPresented: Binding(
             get: { store.saveError != nil && card == nil && !recording },
@@ -90,13 +96,6 @@ struct MemoriesView: View {
             Button("OK", role: .cancel) {}
         } message: { Text(store.saveError ?? "") }
         .onAppear(perform: applyPreview)
-    }
-
-    private func detents(for selected: Bottle) -> Set<PresentationDetent> {
-        let current = store.bottle(id: selected.id) ?? selected
-        guard !type.isAccessibilitySize, current.impression.chipWords.isEmpty,
-              current.memory.line.isEmpty, current.memory.tags.isEmpty else { return [.large] }
-        return [.height(current.identity.lessonSentence.isEmpty ? 406 : 480), .large]
     }
 
     private var searchBar: some View {
@@ -182,7 +181,7 @@ struct MemoriesView: View {
                         .stroke(.white, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
                         .frame(width: 28, height: 28)
                     Text("Record")
-                        .font(.caption.weight(.semibold))
+                        .font(.compactAction)
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
                 }
@@ -211,7 +210,7 @@ struct MemoriesView: View {
         if !query.trimmed.isEmpty, !MemoryCabinet.displayed(
             memories: store.memories, query: query, sort: sort
         ).contains(where: { $0.id == id }) { query = "" }
-        highlight = id
+        scrollTarget = id
         savedID = nil
     }
 

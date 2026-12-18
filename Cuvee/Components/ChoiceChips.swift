@@ -6,45 +6,18 @@ struct ChoiceChip: View {
     let action: () -> Void
 
     var body: some View {
-        Group {
-            if #available(iOS 26, *) {
-                if isSelected {
-                    Button(action: action) {
-                        Text(LocalizedStringKey(title))
-                            .font(.subheadline)
-                            .padding(.horizontal, 14)
-                            .frame(minHeight: 44)
-                    }
-                    .buttonStyle(.glassProminent)
-                    .tint(Color.cuveeWine)
-                } else {
-                    Button(action: action) {
-                        Text(LocalizedStringKey(title))
-                            .font(.subheadline)
-                            .padding(.horizontal, 14)
-                            .frame(minHeight: 44)
-                    }
-                    .buttonStyle(.glass)
-                }
-            } else {
-                Button(action: action) {
-                    Text(LocalizedStringKey(title))
-                        .font(.subheadline)
-                        .foregroundStyle(isSelected ? Color.cuveePaper : Color.cuveeInk)
-                        .padding(.horizontal, 14)
-                        .frame(minHeight: 44)
-                        .background {
-                            Capsule().fill(.ultraThinMaterial)
-                                .overlay {
-                                    if isSelected {
-                                        Capsule().fill(Color.cuveeWine.opacity(0.88))
-                                    }
-                                }
-                        }
-                }
-                .buttonStyle(.plain)
-            }
+        Button(action: action) {
+            Text(LocalizedStringKey(title))
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(isSelected ? Color.white : Color.cuveeInk)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .frame(minWidth: 44, minHeight: 32)
+                .floatingGlass(Capsule(), tint: isSelected ? .cuveeWine : nil, interactive: true)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
         .fixedSize()
         .accessibilityAddTraits(isSelected ? .isSelected : AccessibilityTraits())
     }
@@ -56,7 +29,7 @@ struct ChipRow: View {
     let onToggle: (String) -> Void
 
     var body: some View {
-        WrappingHStack(spacing: 8, lineSpacing: 8) {
+        WrappingHStack(spacing: 7, lineSpacing: 0) {
             ForEach(choices, id: \.self) { choice in
                 ChoiceChip(title: choice, isSelected: selection.contains(choice)) {
                     onToggle(choice)
@@ -67,27 +40,51 @@ struct ChipRow: View {
 }
 
 struct ScorePicker: View {
+    private var typography = WineTypography()
     @Binding var score: Int?
-    @Environment(\.dynamicTypeSize) private var type
+    var compact = false
+
+    private var clearButton: some View {
+        Button { score = nil } label: {
+            Image(systemName: "xmark.circle.fill").foregroundStyle(Color.cuveeMuted)
+                .frame(width: 44, height: 44).contentShape(Rectangle())
+        }
+        .accessibilityLabel("Clear score")
+    }
 
     var body: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: type.isAccessibilitySize ? 3 : 5), spacing: 9) {
-            ForEach(1...10, id: \.self) { number in
-                let chosen = score == number
-                Button { score = chosen ? nil : number } label: {
-                    Text("\(number)")
-                        .font(.body.monospacedDigit().weight(chosen ? .bold : .medium))
-                        .foregroundStyle(chosen ? .white : Color.cuveeInk)
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .contentShape(Capsule())
-                        .floatingGlass(Capsule(), tint: chosen ? Color.cuveeWine : nil, interactive: true)
+        VStack(spacing: 0) {
+            HStack {
+                if !compact {
+                    SectionMark("Your score")
+                    Spacer()
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Score \(number)")
-                .accessibilityAddTraits(chosen ? .isSelected : [])
+                if !compact, score != nil {
+                    clearButton
+                }
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Text(score.map(String.init) ?? "–")
+                        .font(typography.score.monospacedDigit())
+                        .contentTransition(.numericText())
+                    Text("/ 10").font(.supportingText)
+                }
+                .foregroundStyle(Color.cuveeWine)
+                .accessibilityHidden(true)
+                if compact {
+                    Spacer()
+                    if score != nil { clearButton }
+                }
             }
+            .frame(minHeight: 44)
+            Slider(value: Binding(get: { Double(score ?? 0) },
+                                  set: { score = $0 == 0 ? nil : Int($0.rounded()) }),
+                   in: 0...10, step: 1) { Text("Your score") }
+                .tint(Color.cuveeWine)
+                .accessibilityValue(score.map { Text("Score \($0)") } ?? Text("Unrated"))
+                .accessibilityIdentifier("scoreSlider")
         }
         .sensoryFeedback(.selection, trigger: score)
+        .animation(.easeOut(duration: 0.12), value: score)
     }
 }
 

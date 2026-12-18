@@ -1,0 +1,7 @@
+LWIN by Liv-ex https://www.liv-ex.com/lwin/
+Creative Commons Attribution 4.0 https://creativecommons.org/licenses/by/4.0/
+Via Open Wine Atlas https://github.com/doma17-wc/open-wine-atlas (2026-10-21)
+Open Wine Atlas excluded spirits, beer and retired codes and assigned places.
+Cuvee indexed wine names, producer names, wine types and LWIN-7 codes in SQLite,
+omitted other attributes and mapped place IDs to region and appellation names.
+See Atlas-Licenses.txt for the atlas sources and attributions. No map geometry is bundled.

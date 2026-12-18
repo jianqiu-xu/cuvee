@@ -13,7 +13,6 @@ struct WineShelfRow: View {
     @Environment(BottleStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let shelf: MemoryShelf
-    var highlight: UUID?
     let onSelect: (UUID) -> Void
 
     var body: some View {
@@ -35,9 +34,6 @@ struct WineShelfRow: View {
                                         BottleArtworkView(visual: store.visual(for: bottle))
                                             .frame(width: CabinetGeometry.bottleWidth * scale,
                                                    height: CabinetGeometry.bottleHeight * scale)
-                                            .shadow(color: .yellow.opacity(highlight == bottle.id ? 0.7 : 0),
-                                                    radius: 10)
-                                            .scaleEffect(!reduceMotion && highlight == bottle.id ? 1.03 : 1)
                                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                                             .contentShape(Rectangle())
                                     }

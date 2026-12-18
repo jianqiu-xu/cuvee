@@ -26,7 +26,7 @@ struct OpenAIWineLookup: BottleIdentifying {
 
     private static let endpoint = URL(string: "https://api.openai.com/v1/chat/completions")!
     private static let prompt = """
-    Read the wine label in this photo. Return a JSON object with string fields producer, vintage, region, appellation, and grape. \
+    Read the wine label in this photo. Return a JSON object with string fields wineName, producer, vintage, region, appellation, and grape. \
     producer is the winery or producer printed on the label. \
     vintage is the four-digit harvest year if one is printed, otherwise an empty string. \
     region, appellation, and grape are the place and variety printed on the label. \
@@ -110,7 +110,7 @@ struct OpenAIWineLookup: BottleIdentifying {
             appellation: fields.appellation,
             grape: fields.grape,
             matchConfidence: nil,
-            isSample: false
+            isSample: false, wineName: fields.wineName
         )
     }
 
@@ -120,6 +120,7 @@ struct OpenAIWineLookup: BottleIdentifying {
     }
 
     private struct Fields {
+        var wineName: String
         var producer: String
         var vintage: String
         var region: String
@@ -134,6 +135,7 @@ struct OpenAIWineLookup: BottleIdentifying {
               let content = contentString(message["content"]),
               let object = jsonObject(from: content) else { return nil }
         return Fields(
+            wineName: field(object, "wineName"),
             producer: field(object, "producer"),
             vintage: field(object, "vintage"),
             region: field(object, "region"),

@@ -2,6 +2,7 @@ import SwiftUI
 import UIKit
 
 struct ShareCardContent: View {
+    private var typography = WineTypography()
     static let width: CGFloat = 340
 
     let bottle: Bottle
@@ -14,7 +15,7 @@ struct ShareCardContent: View {
             if let score = bottle.impression.score {
                 VStack(spacing: 2) {
                     Text("\(score)")
-                        .font(.system(size: 48, weight: .regular, design: .serif))
+                        .font(typography.score)
                         .foregroundStyle(Color.cuveeInk)
                     Text("out of 10")
                         .font(.caption)
@@ -23,7 +24,7 @@ struct ShareCardContent: View {
             }
             if !bottle.cardMemory.isEmpty {
                 Text(bottle.cardMemory)
-                    .font(.cuveeSerif(.title3))
+                    .font(.memoryText(for: bottle.cardMemory))
                     .foregroundStyle(Color.cuveeInk)
                     .multilineTextAlignment(.center)
                     .lineLimit(4)

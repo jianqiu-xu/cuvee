@@ -76,7 +76,7 @@ struct PrimaryButton: View {
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(.headline)
+                .font(.primaryAction)
                 .foregroundStyle(isEnabled ? .white : Color.cuveeMuted)
                 .frame(maxWidth: .infinity, minHeight: 52)
                 .contentShape(Capsule())
@@ -97,7 +97,7 @@ struct SectionMark: View {
 
     var body: some View {
         Text(title)
-            .font(.caption.weight(.bold))
+            .font(.fieldLabel)
             .textCase(.uppercase)
             .tracking(1.3)
             .foregroundStyle(color)

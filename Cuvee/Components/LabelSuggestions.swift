@@ -2,98 +2,99 @@ import SwiftUI
 
 struct LabelSuggestions: View {
     let data: Data
-    @Binding var identity: IdentityBlock
-    let onApply: () -> Void
-    @State private var reading: LabelReading?
-    @State private var checking = false
+    let apply: (IdentityBlock) -> Void
+    @State private var checking = true
     @State private var error: LocalizedStringKey?
     @State private var attempt = 0
-    @State private var accepted = false
+    @State private var lwin: String?
+    @State private var showCredits = false
     @State private var requestOnline = false
     @State private var onlineAttempt = 0
+    @State private var finishedAttempt: Int?
+    @State private var sentAttempt = 0
+    private let online: (any BottleIdentifying)?
+
+    init(data: Data, online: (any BottleIdentifying)? = nil, apply: @escaping (IdentityBlock) -> Void) {
+        self.data = data
+        self.apply = apply
+        self.online = online
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             if checking {
                 HStack {
-                    ProgressView()
+                    ProgressView().controlSize(.small)
                     Text("Reading the label…")
                 }
-            } else if accepted {
-                Label("Review wine details before saving.", systemImage: "checkmark.circle")
-            } else if let reading, !reading.isEmpty {
-                SectionMark("From the label", color: .sage)
-                let values = [reading.vintage, reading.grape].filter { !$0.isEmpty }.joined(separator: "  ·  ")
-                if !values.isEmpty { Text(values).font(.subheadline.weight(.medium)) }
-                if !reading.names.isEmpty && identity.wineName.trimmed.isEmpty {
-                    Text("Choose a name to fill in the blank fields.")
-                    WrappingHStack(spacing: 8, lineSpacing: 6) {
-                        ForEach(reading.names, id: \.self) { name in
-                            Button { apply(reading, name: name) } label: {
-                                Text(name).font(.subheadline).lineLimit(2).frame(maxWidth: 215)
-                            }
-                            .buttonStyle(.bordered)
-                        }
-                    }
-                }
-                if (!reading.grape.isEmpty && identity.grape.trimmed.isEmpty)
-                    || (!reading.vintage.isEmpty && identity.vintage.trimmed.isEmpty) {
-                    Button("Use label details") { apply(reading, name: nil) }
-                }
-            }
-            if let error {
+            } else if let error {
                 Text(error)
                 Button("Read again") { attempt += 1 }
+            } else {
+                Label("Review wine details before saving.", systemImage: "checkmark.circle")
+                    .foregroundStyle(Color.sage)
+                if let lwin {
+                    Button { showCredits = true } label: {
+                        Label("LWIN \(lwin) · Liv-ex", systemImage: "info.circle")
+                    }
+                }
             }
-            #if DEBUG
-            if OpenAICredential.value() != nil, !checking {
+            if online != nil && !checking {
                 Button("Try online lookup") { requestOnline = true }
             }
-            #endif
         }
         .font(.footnote)
         .foregroundStyle(Color.cuveeMuted)
+        .alert("LWIN · Liv-ex", isPresented: $showCredits) {
+            Link("CC BY 4.0", destination: URL(string: "https://creativecommons.org/licenses/by/4.0/")!)
+            Link("Liv-ex", destination: URL(string: "https://www.liv-ex.com/lwin/")!)
+            Button("Close", role: .cancel) {}
+        } message: {
+            Text("LWIN by Liv-ex via Open Wine Atlas. Cuvee indexed wine names and regions for offline search.")
+        }
         .task(id: attempt) {
-            error = nil
+            guard attempt != finishedAttempt else { return }
+            defer { if !Task.isCancelled { finishedAttempt = attempt } }
             checking = true
+            error = nil
+            defer { if !Task.isCancelled { checking = false } }
             do {
                 let result = try await LabelReader.read(data)
-                guard !Task.isCancelled else { return }
-                reading = result
-                if result.isEmpty { error = "No clear label text. You can enter the details yourself." }
+                try Task.checkCancellation()
+                guard !result.isEmpty else {
+                    error = "No clear label text. You can enter the details yourself."
+                    return
+                }
+                var fields = IdentityBlock()
+                result.apply(to: &fields, name: result.names.first)
+                lwin = result.lwin
+                apply(fields)
             } catch {
                 if !Task.isCancelled { self.error = "Couldn’t read the label. You can still save your memory." }
             }
-            if !Task.isCancelled { checking = false }
         }
-        #if DEBUG
-        .confirmationDialog("Send this photo to OpenAI?", isPresented: $requestOnline, titleVisibility: .visible) {
+        .confirmationDialog(online is OpenAIWineLookup ? Text("Send this photo to OpenAI?") :
+                            Text("Send this photo for online recognition?"), isPresented: $requestOnline, titleVisibility: .visible) {
             Button("Send photo") { onlineAttempt += 1 }
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("A resized copy of this photo will be sent for label recognition. Your notes stay on this device.")
         }
         .task(id: onlineAttempt) {
-            guard onlineAttempt > 0 else { return }
+            guard onlineAttempt > sentAttempt, let online else { return }
+            sentAttempt = onlineAttempt
             checking = true
             error = nil
             defer { checking = false }
             do {
-                let suggestion = try await OpenAIWineLookup().identify(originalPhoto: data)
-                guard !Task.isCancelled else { return }
-                identity.apply(suggestion)
-                accepted = true
-                onApply()
+                let suggestion = try await online.identify(originalPhoto: data)
+                try Task.checkCancellation()
+                var fields = IdentityBlock()
+                fields.apply(suggestion)
+                apply(fields)
             } catch {
                 if !Task.isCancelled { self.error = "Online lookup failed. You can still enter the details." }
             }
         }
-        #endif
-    }
-
-    private func apply(_ reading: LabelReading, name: String?) {
-        reading.apply(to: &identity, name: name)
-        accepted = true
-        onApply()
     }
 }

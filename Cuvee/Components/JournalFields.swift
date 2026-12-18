@@ -15,11 +15,11 @@ struct JournalSection<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(LocalizedStringKey(title))
-                .font(.subheadline.weight(.medium))
+                .font(.fieldLabel)
                 .foregroundStyle(Color.cuveeMuted)
             if let caption {
                 Text(caption)
-                    .font(.caption)
+                    .font(.supportingText)
                     .foregroundStyle(Color.cuveeMuted)
             }
             content
@@ -33,15 +33,16 @@ struct JournalField: View {
     @Binding var text: String
     var capitalization: TextInputAutocapitalization = .words
     var keyboard: UIKeyboardType = .default
+    var valueFont: Font = .wineInfo
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(LocalizedStringKey(title))
-                .font(.subheadline.weight(.medium))
+                .font(.fieldLabel)
                 .foregroundStyle(Color.cuveeMuted)
             TextField("", text: $text)
                 .accessibilityLabel(Text(LocalizedStringKey(title)))
-                .font(.body)
+                .font(valueFont)
                 .textInputAutocapitalization(capitalization)
                 .autocorrectionDisabled()
                 .keyboardType(keyboard)

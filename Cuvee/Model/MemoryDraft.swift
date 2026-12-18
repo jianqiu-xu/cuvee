@@ -61,3 +61,31 @@ extension MemoryDraft {
         return String(input.prefix(limit))
     }
 }
+
+/// Only fields filled during this editing session are eligible for replacement.
+/// A user edit takes precedence, including when the next scan fails.
+struct PhotoAutofill {
+    private var inserted = IdentityBlock()
+    private static let keys: [WritableKeyPath<IdentityBlock, String>] = [
+        \.wineName, \.producer, \.region, \.appellation, \.grape, \.vintage
+    ]
+
+    mutating func reset(_ identity: inout IdentityBlock) {
+        for key in Self.keys where identity[keyPath: key] == inserted[keyPath: key] {
+            identity[keyPath: key] = ""
+        }
+        if identity.wineType == inserted.wineType { identity.wineType = nil }
+        inserted = IdentityBlock()
+    }
+
+    mutating func fill(_ suggestion: IdentityBlock, into identity: inout IdentityBlock) {
+        if identity.wineType == nil {
+            inserted.wineType = suggestion.wineType
+            identity.wineType = suggestion.wineType
+        }
+        for key in Self.keys where identity[keyPath: key].trimmed.isEmpty && !suggestion[keyPath: key].isEmpty {
+            inserted[keyPath: key] = suggestion[keyPath: key]
+            identity[keyPath: key] = suggestion[keyPath: key]
+        }
+    }
+}

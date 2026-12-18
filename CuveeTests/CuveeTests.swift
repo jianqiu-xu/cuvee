@@ -49,6 +49,16 @@ struct CabinetTests {
         #expect(shelves.last?.slots.compactMap { $0 }.count == 1)
     }
 
+    @Test func newestSavedUsesSaveTimeEvenForBackdatedMemories() throws {
+        var bottles = CabinetPreviewData.samples(3)
+        let latest = try #require(bottles.max { ($0.savedAt ?? .distantPast) < ($1.savedAt ?? .distantPast) })
+        let index = try #require(bottles.firstIndex { $0.id == latest.id })
+        bottles[index].tastedAt = .distantPast
+        let result = MemoryCabinet.displayed(memories: bottles, query: "", sort: .newest)
+        #expect(result.first?.id == latest.id)
+        #expect(result.map(\.id) == MemoryCabinet.shelves(from: result).first?.slots.compactMap { $0?.id })
+    }
+
     @Test func searchAndScoreOrder() {
         let records = CabinetPreviewData.samples(8)
         let matches = MemoryCabinet.displayed(memories: records, query: "pinot BURGUNDY", sort: .highestScore)

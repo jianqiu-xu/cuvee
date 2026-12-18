@@ -42,6 +42,7 @@ struct IdentityBlock: Hashable {
     var region: String = ""
     var appellation: String = ""
     var grape: String = ""
+    var wineType: WineKind?
     var matchConfidence: Double?
     var suggestionApplied: Bool = false
     var suggestionIsSample: Bool = false

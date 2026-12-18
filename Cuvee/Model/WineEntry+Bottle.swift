@@ -12,7 +12,8 @@ extension WineEntry {
             identity: IdentityBlock(
                 wineName: wine?.wineName ?? "", producer: wine?.producer ?? "", vintage: wine?.vintage ?? "",
                 region: wine?.region ?? "", appellation: wine?.appellation ?? "",
-                grape: wine?.grape ?? "", matchConfidence: matchConfidence,
+                grape: wine?.grape ?? "", wineType: wine?.wineType.flatMap(WineKind.init(rawValue:)),
+                matchConfidence: matchConfidence,
                 suggestionApplied: suggestionApplied, suggestionIsSample: suggestionIsSample,
                 lessonSentence: lessonSentence, lessonChosen: lessonChosen
             ),
@@ -43,9 +44,11 @@ extension WineEntry {
         lessonSentence = identity.lessonSentence
         lessonChosen = identity.lessonChosen
 
+        // Keep existing metadata (including legacy values) when there is no new evidence.
+        let type = identity.wineType?.rawValue ?? wine?.wineType
         if let wine, wine.wineName == identity.wineName, wine.producer == identity.producer, wine.vintage == identity.vintage,
            wine.region == identity.region, wine.appellation == identity.appellation,
-           wine.grape == identity.grape { return }
+           wine.grape == identity.grape, wine.wineType == type { return }
 
         // Editing one card must never change the identity of a different tasting.
         let target: Wine
@@ -54,7 +57,6 @@ extension WineEntry {
         } else {
             target = Wine()
             target.country = wine?.country ?? ""
-            target.wineType = wine?.wineType
             target.alcohol = wine?.alcohol
             context.insert(target)
             wine = target
@@ -65,6 +67,7 @@ extension WineEntry {
         target.region = identity.region
         target.appellation = identity.appellation
         target.grape = identity.grape
+        target.wineType = type
         target.updatedAt = Date()
     }
 

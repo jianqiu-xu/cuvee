@@ -81,28 +81,3 @@ private struct ZoomPhoto: UIViewRepresentable {
         }
     }
 }
-
-/// Let iOS manage camera rotation, preview, retake and camera session lifetime.
-struct CameraCapture: UIViewControllerRepresentable {
-    @Environment(\.dismiss) private var dismiss
-    let onPhoto: (UIImage?) -> Void
-    func makeCoordinator() -> Delegate { Delegate(parent: self) }
-    func makeUIViewController(context: Context) -> UIImagePickerController {
-        let picker = UIImagePickerController()
-        picker.sourceType = .camera
-        picker.delegate = context.coordinator
-        return picker
-    }
-    func updateUIViewController(_ picker: UIImagePickerController, context: Context) {}
-
-    final class Delegate: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
-        var parent: CameraCapture
-        init(parent: CameraCapture) { self.parent = parent }
-        func imagePickerControllerDidCancel(_ picker: UIImagePickerController) { parent.dismiss() }
-        func imagePickerController(_ picker: UIImagePickerController,
-                                   didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
-            parent.onPhoto(info[.originalImage] as? UIImage)
-            parent.dismiss()
-        }
-    }
-}

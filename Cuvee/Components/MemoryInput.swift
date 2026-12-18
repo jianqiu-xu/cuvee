@@ -14,7 +14,7 @@ struct MemoryInput: UIViewRepresentable {
         field.delegate = context.coordinator
         field.backgroundColor = .clear
         field.adjustsFontForContentSizeCategory = true
-        field.font = UIFont.preferredFont(forTextStyle: .body)
+        field.font = Font.memoryInputFont
         field.textColor = UIColor(Color.cuveeInk)
         field.tintColor = UIColor(Color.cuveeWine)
         field.textContainerInset = .zero
@@ -63,7 +63,17 @@ struct DismissGuard: UIViewControllerRepresentable {
         observer.install()
     }
 
+    static func dismantleUIViewController(_ observer: Observer, coordinator: ()) {
+        observer.uninstall()
+    }
+
     final class Observer: UIViewController, UIAdaptivePresentationControllerDelegate {
+        private weak var installedOn: UIPresentationController?
+        func uninstall() {
+            if installedOn?.delegate === self { installedOn?.delegate = previous }
+            installedOn = nil
+            previous = nil
+        }
         var dirty = false
         var request: (() -> Void)?
         private weak var previous: UIAdaptivePresentationControllerDelegate?
@@ -77,10 +87,12 @@ struct DismissGuard: UIViewControllerRepresentable {
             while let parent = owner.parent { owner = parent }
             guard let presentation = owner.presentationController else { return }
             if dirty, presentation.delegate !== self {
+                uninstall()
+                installedOn = presentation
                 previous = presentation.delegate
                 presentation.delegate = self
-            } else if !dirty, presentation.delegate === self {
-                presentation.delegate = previous
+            } else if !dirty {
+                uninstall()
             }
         }
         func presentationControllerShouldDismiss(_ controller: UIPresentationController) -> Bool { !dirty }

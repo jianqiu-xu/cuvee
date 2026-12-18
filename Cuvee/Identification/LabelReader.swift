@@ -1,39 +1,59 @@
 import Foundation
 import Vision
 
-/// On-device label assistance. A prominent line is a *candidate* for the name,
-/// never a claim about the producer. Let the user review it before applying.
 struct LabelReading: Equatable, Sendable {
-    var names: [String]
-    var vintage: String
-    var grape: String
-    var isEmpty: Bool { names.isEmpty && vintage.isEmpty && grape.isEmpty }
+    var names: [String] = []
+    var vintage = ""
+    var grape = ""
+    var producer = ""
+    var region = ""
+    var appellation = ""
+    var lwin: String?
+    var wineType: WineKind?
+    var isEmpty: Bool {
+        wineType == nil && names.isEmpty && [vintage, grape, producer, region, appellation].allSatisfy(\.isEmpty)
+    }
 
-    static func parse(_ lines: [String]) -> LabelReading {
-        let varieties = ["Cabernet Sauvignon", "Pinot Noir", "Sauvignon Blanc", "Chardonnay",
-                         "Riesling", "Pinot Grigio", "Pinot Gris", "Chenin Blanc", "Malbec", "Merlot",
-                         "Gamay", "Syrah", "Shiraz", "Nebbiolo", "Grenache", "Tempranillo",
-                         "黑皮诺", "赤霞珠", "霞多丽", "长相思", "雷司令"]
-        var reading = LabelReading(names: [], vintage: "", grape: "")
+    static func parse(_ lines: [String], fields: LabelFields = LabelFields(),
+                      match: WineCatalog.Match? = nil) -> LabelReading {
+        let content = lines.filter { !LabelVocabulary.isBoilerplate($0) }
+        let grapes = LabelVocabulary.grapes(in: content)
+        var reading = LabelReading()
+        reading.producer = match?.producer ?? fields.producer
+        reading.region = match?.region ?? fields.region
+        reading.appellation = match?.appellation ?? fields.appellation
+        reading.lwin = match?.lwin
+        reading.wineType = match?.kind ?? WineKind.printed(on: content)
+        reading.grape = grapes.isEmpty ? fields.grape : grapes.joined(separator: ", ")
+        if let match {
+            reading.names.append(match.name)
+        } else if LabelVocabulary.validTitle(fields.name) {
+            reading.names.append(fields.name)
+        }
         let maxYear = Calendar(identifier: .gregorian).component(.year, from: Date())
-        for raw in lines {
-            let line = raw.trimmed
-            if let year = line.firstMatch(of: #/\b(?:19|20)\d{2}\b/#),
-               let number = Int(year.output), number <= maxYear, reading.vintage.isEmpty,
-               line.wholeMatch(of: #/(?i)(?:vintage|millesime|millésime|年份)?\s*(?:19|20)\d{2}年?/#) != nil {
-                reading.vintage = String(year.output)
-                continue
+        var years: Set<String> = []
+        for raw in content {
+            var line = raw.trimmed
+            guard !line.isEmpty, !line.contains("%") else { continue }
+            if let year = line.firstMatch(of: #/(?:19|20)[0-9]{2}(?![0-9])/#),
+               line[..<year.range.lowerBound].last?.isNumber != true,
+               let number = Int(year.output), number <= maxYear,
+               line.hasPrefix(year.output) || line.hasSuffix(year.output) || line.hasSuffix("\(year.output)年") {
+                years.insert(String(year.output))
+                line.removeSubrange(year.range)
+                line = line.trimmed
+                if ["vintage", "millesime", "年份", "年", "年份 年", "年份年"].contains(line.labelKey) { continue }
             }
-            if let grape = varieties.first(where: { $0.caseInsensitiveCompare(line) == .orderedSame }) {
-                if reading.grape.isEmpty { reading.grape = grape }
-                continue
-            }
-            guard reading.names.count < 6, (2...65).contains(line.count),
-                  line.contains(where: \.isLetter), !line.contains("%"),
-                  !["750", "75 cl", "bottled", "contains", "product of", "www.", "vol.", "sulfite"]
-                    .contains(where: { line.localizedCaseInsensitiveContains($0) }),
+            guard reading.names.count < 6, LabelVocabulary.validTitle(line),
                   !reading.names.contains(line) else { continue }
             reading.names.append(line)
+        }
+        if years.count == 1 { reading.vintage = years.first ?? "" }
+        if reading.producer.isEmpty {
+            reading.producer = reading.names.first { name in
+                let parts = name.labelKey.split(separator: " ", maxSplits: 1)
+                return parts.count == 2 && LabelVocabulary.producerPrefixes.contains(String(parts[0]))
+            } ?? ""
         }
         return reading
     }
@@ -41,25 +61,29 @@ struct LabelReading: Equatable, Sendable {
     func apply(to identity: inout IdentityBlock, name: String?) {
         if identity.wineName.trimmed.isEmpty, let name, names.contains(name) { identity.wineName = name }
         if identity.vintage.trimmed.isEmpty { identity.vintage = vintage }
+        if identity.wineType == nil { identity.wineType = wineType }
         if identity.grape.trimmed.isEmpty { identity.grape = grape }
+        if identity.producer.trimmed.isEmpty { identity.producer = producer }
+        if identity.region.trimmed.isEmpty { identity.region = region }
+        if identity.appellation.trimmed.isEmpty { identity.appellation = appellation }
     }
 }
 
 enum LabelReader {
-    static func read(_ jpeg: Data) async throws -> LabelReading {
+    static func read(_ jpeg: Data, allowPCC: Bool = false) async throws -> LabelReading {
         try Task.checkCancellation()
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.automaticallyDetectsLanguage = true
         request.usesLanguageCorrection = false
-        let handler = VNImageRequestHandler(data: jpeg)
-        try handler.perform([request])
+        try VNImageRequestHandler(data: jpeg).perform([request])
         try Task.checkCancellation()
-        let observations = (request.results ?? []).sorted { $0.boundingBox.height > $1.boundingBox.height }
-        let lines = observations.compactMap { item -> String? in
-            guard let choice = item.topCandidates(1).first, choice.confidence > 0.35 else { return nil }
-            return choice.string
-        }
-        return LabelReading.parse(lines)
+        let observations = (request.results ?? []).filter { $0.topCandidates(1).first?.confidence ?? 0 > 0.35 }
+        let lines = observations.compactMap { $0.topCandidates(1).first?.string }
+        let prominent = observations.sorted { $0.boundingBox.height > $1.boundingBox.height }
+            .compactMap { $0.topCandidates(1).first?.string }
+        return try await RecognitionCoordinator.configured.recognize(
+            lines: lines, prominent: prominent, allowPCC: allowPCC
+        )
     }
 }

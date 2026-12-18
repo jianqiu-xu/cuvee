@@ -9,9 +9,9 @@ enum CabinetSort: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .newest: "Newest saved"
-        case .oldest: "Oldest saved"
-        case .highestScore: "Highest score"
+        case .newest: "Newest First"
+        case .oldest: "Oldest First"
+        case .highestScore: "Top Rated"
         }
     }
 }
